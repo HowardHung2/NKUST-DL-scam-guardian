@@ -69,3 +69,25 @@ def test_phone_and_account_extraction():
     r = analyze_text("請打 0912-345-678，並匯到帳號 00123456789012。")
     assert "0912-345-678" in r.phones
     assert "00123456789012" in r.accounts
+
+
+def test_official_phrases_from_npa_notice():
+    # S1/S2: 證件遭冒用、核對身分、轉接、加LINE定時回報、交付金融卡
+    text = ("這裡是戶政事務所，您的身分證遭人冒用，我幫您轉接警察局核對身分。"
+            "請加LINE定時回報，並把金融卡交給專員保管。")
+    r = analyze_text(text)
+    assert r.level == "red"
+    assert {"hand_over", "move_channel"} <= set(r.signals)
+    assert "S1" in r.sources
+
+
+def test_foreign_number_and_stay_on_line():
+    r = analyze_text("您的帳號已被鎖定，請回撥 +855 12 345 678。不要掛斷，直接撥165查證。")
+    assert {"foreign_number", "stay_on_line"} <= set(r.signals)
+    assert r.level == "red"
+
+
+def test_every_tactic_and_signal_has_a_source():
+    from app.rules import SIGNALS, TACTICS
+    assert all(t.sources for t in TACTICS)
+    assert all(v[3] for v in SIGNALS.values())
