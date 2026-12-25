@@ -104,10 +104,14 @@ def _match_hints(matches: list[Match]) -> str:
 
 
 def llm_judge(text: str, rule: RuleResult, source: str = "text",
-              matches: list[Match] | None = None) -> LlmVerdict:
-    """Ask the LLM. Cached by (prompt version, model, source, text)."""
+              matches: list[Match] | None = None, hints: bool = True) -> LlmVerdict:
+    """Ask the LLM. Cached by (prompt version, model, source, text).
+
+    hints=False sends the text alone, without rule findings or 165 matches
+    (used by the ablation study in eval/run_eval.py).
+    """
     matches = search(text) if matches is None else matches
-    key = cache.make_key(PROMPT_VERSION, JUDGE_MODEL, source, text)
+    key = cache.make_key(PROMPT_VERSION, JUDGE_MODEL, source, text, *([] if hints else ["nohints"]))
     hit = cache.get(key)
     if hit:
         return LlmVerdict(**{**hit, "cached": True})
@@ -120,8 +124,10 @@ def llm_judge(text: str, rule: RuleResult, source: str = "text",
 
     client = genai.Client(api_key=GEMINI_API_KEY)
     source_name = {"call": "通話逐字稿", "voice": "語音訊息逐字稿", "image": "訊息截圖讀出的文字"}.get(source, "文字訊息")
-    user = f"【{source_name}】\n{text}\n\n【規則引擎的初步發現，僅供參考，可能有誤】\n{_rule_hints(rule)}"
-    user += f"\n\n【內政部警政署 165 打詐儀錶板中最相似的官方詐騙話術（D1）】\n{_match_hints(matches)}"
+    user = f"【{source_name}】\n{text}"
+    if hints:
+        user += f"\n\n【規則引擎的初步發現，僅供參考，可能有誤】\n{_rule_hints(rule)}"
+        user += f"\n\n【內政部警政署 165 打詐儀錶板中最相似的官方詐騙話術（D1）】\n{_match_hints(matches)}"
 
     t0 = time.perf_counter()
     resp = client.models.generate_content(
