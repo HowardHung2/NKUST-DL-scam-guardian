@@ -14,9 +14,10 @@ from dataclasses import asdict, dataclass, field
 
 from app import cache
 from app.config import GEMINI_API_KEY, JUDGE_MODEL
+from app.retriever import Match, search
 from app.rules import RuleResult, level_for
 
-PROMPT_VERSION = "judge-v1"
+PROMPT_VERSION = "judge-v2"
 
 OFFICIAL_FACTS = """官方事實（內政部警政署公告 S1、S2，刑事局 S4、S5）：
 - 警方不會用電話或視訊製作筆錄；法院、檢察署不會通知「監管帳戶」。
@@ -78,6 +79,7 @@ class FinalVerdict:
     reasons: list[str]
     sources: list[str]
     url_reasons: list[str]
+    official_matches: list[dict] = field(default_factory=list)  # layer 2 hits from 165 Dashboard
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -95,8 +97,16 @@ def _rule_hints(rule: RuleResult) -> str:
     return "\n".join(lines)
 
 
-def llm_judge(text: str, rule: RuleResult, source: str = "text") -> LlmVerdict:
+def _match_hints(matches: list[Match]) -> str:
+    if not matches:
+        return "（沒有找到相似的官方詐騙話術）"
+    return "\n".join(f"- [{m.method}] {m.phrase}（相似度 {m.score}）" for m in matches)
+
+
+def llm_judge(text: str, rule: RuleResult, source: str = "text",
+              matches: list[Match] | None = None) -> LlmVerdict:
     """Ask the LLM. Cached by (prompt version, model, source, text)."""
+    matches = search(text) if matches is None else matches
     key = cache.make_key(PROMPT_VERSION, JUDGE_MODEL, source, text)
     hit = cache.get(key)
     if hit:
@@ -111,6 +121,7 @@ def llm_judge(text: str, rule: RuleResult, source: str = "text") -> LlmVerdict:
     client = genai.Client(api_key=GEMINI_API_KEY)
     source_name = {"call": "通話逐字稿", "voice": "語音訊息逐字稿", "image": "訊息截圖讀出的文字"}.get(source, "文字訊息")
     user = f"【{source_name}】\n{text}\n\n【規則引擎的初步發現，僅供參考，可能有誤】\n{_rule_hints(rule)}"
+    user += f"\n\n【內政部警政署 165 打詐儀錶板中最相似的官方詐騙話術（D1）】\n{_match_hints(matches)}"
 
     t0 = time.perf_counter()
     resp = client.models.generate_content(
@@ -140,7 +151,7 @@ def llm_judge(text: str, rule: RuleResult, source: str = "text") -> LlmVerdict:
     return verdict
 
 
-def fuse(rule: RuleResult, llm: LlmVerdict | None) -> FinalVerdict:
+def fuse(rule: RuleResult, llm: LlmVerdict | None, matches: list[Match] | None = None) -> FinalVerdict:
     """Combine both layers.
 
     - Without the LLM, the rule score stands.
@@ -148,6 +159,7 @@ def fuse(rule: RuleResult, llm: LlmVerdict | None) -> FinalVerdict:
       tactic plus a money request) can never be talked down below yellow.
     """
     url_reasons = [f"{u.url}：{r}" for u in rule.urls for r in u.reasons if u.score >= 30]
+    official = [asdict(m) for m in (search(rule.text) if matches is None else matches)]
     if llm is None:
         score = rule.score
         msg = ("這很像詐騙，先不要照對方說的做，掛掉後打 165 問問看。" if rule.level == "red"
@@ -155,7 +167,7 @@ def fuse(rule: RuleResult, llm: LlmVerdict | None) -> FinalVerdict:
                else "目前沒看到明顯的詐騙特徵。")
         return FinalVerdict(rule.level, score, rule.score, None,
                             "、".join(rule.tactic_names) or "無", msg, msg,
-                            [e.sentence for e in rule.evidence], [], rule.sources, url_reasons)
+                            [e.sentence for e in rule.evidence], [], rule.sources, url_reasons, official)
 
     score = round(0.4 * rule.score + 0.6 * llm.score)
     if rule.score >= 60 and llm.score >= 30:
@@ -165,4 +177,4 @@ def fuse(rule: RuleResult, llm: LlmVerdict | None) -> FinalVerdict:
     if strong_rule and level == "green":
         level, score = "yellow", max(score, 30)
     return FinalVerdict(level, score, rule.score, llm.score, llm.tactic, llm.elder_message,
-                        llm.family_summary, llm.evidence, llm.reasons, rule.sources, url_reasons)
+                        llm.family_summary, llm.evidence, llm.reasons, rule.sources, url_reasons, official)
