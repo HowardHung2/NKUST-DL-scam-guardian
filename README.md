@@ -30,7 +30,7 @@
 | The situation | An older person gets a phone call from a "prosecutor", a LINE message from a "grandson" with a new number, or an SMS asking them to pay a parcel fee. They must decide alone and quickly. |
 | Who uses it | Older adults (and the family members who help them), on a phone or laptop browser. |
 | The problem today | Scam calls follow fixed scripts, but victims hear them for the first time. In 2026 the police reported that the old "fake household office → fake police" chain script still cost victims NT$19.12 million ([NPA, S2](https://www.moi.gov.tw/News_Content.aspx?n=4&s=339591)), and SMS scams grew more than 3× in one month in late 2026 ([CNA, S4](https://www.cna.com.tw/news/asoc/202612230170.aspx)). Warning posters and websites are long and hard to use in the middle of a call. |
-| My goal | Warn **during** the call, before the money moves: a red light within about 20 s of the first red-flag sentence, with almost no false alarms on normal family calls. |
+| My goal | Warn **during** the call, before the money moves: a red light a few seconds after the first red-flag sentence ends, with almost no false alarms on normal family calls. |
 | Its strengths | One button and one light, spoken aloud. Every rule is linked to an official source (the 165 Dashboard of the National Police Agency). It explains *why* in plain words and writes a short summary the user can send to family. The warning is not played on the speaker, so the scammer does not hear it. |
 
 ## 2. What It Does
@@ -74,7 +74,7 @@ Full numbers: [eval/RESULTS.md](eval/RESULTS.md) (made by `eval/run_eval.py`). T
 | L3 LLM only | 95% | 100% | 2 / 18 | 0.96 |
 | **L1 + L2 + L3 (the app)** | **98%** | **100%** | **1 / 18** | **0.98** |
 
-- **What works well**: all 26 scams were flagged. The three layers together cut false alarms from 3 to 1. Screenshots read through the vision path: 9 of 10 correct, and links broken across chat bubbles are joined again. In live mode, a 49 s fake "household office → police → prosecutor" call (synthetic voices) turned **red at 18 s** in the browser, as soon as the caller offered to "transfer you to the police". A normal call from a son stayed green the whole time.
+- **What works well**: all 26 scams were flagged. The three layers together cut false alarms from 3 to 1. Screenshots read through the vision path: 9 of 10 correct, and links broken across chat bubbles are joined again. In live mode, a 49 s fake "household office → police → prosecutor" call (synthetic voices) turned **red 24.1–27.5 s into the call** in three recorded browser runs (24.1, 24.2, 27.5 s). The trigger was always the same sentence, "I'll transfer you to the police" (spoken 18.2–23.7 s), so the warning came 0.4–3.8 s after that sentence ended, long before the request to move money (44 s). A normal call from a son stayed green the whole time.
 - **What does not work yet, and why**: the one false alarm is a real-looking Ministry of Finance tax-refund notice; refunds are a common scam topic, so both the rules and the LLM marked it red. Speech-to-text still mishears some words (e.g. 偵查 → 偵察); common errors are normalized, but rare ones slip through. All test calls use synthetic voices, not real phone audio with line noise.
 - **Speed**: about 1.5 s speech-to-text per chunk + about 1.2 s for the LLM, so the light updates 3–4 s after a sentence ends. Screenshot: about 2–3 s. Text: about 1.5 s.
 - **Cost**: the whole evaluation and all testing so far used a few NT$ of Gemini credit. Every paid answer is cached, so reruns are free.
