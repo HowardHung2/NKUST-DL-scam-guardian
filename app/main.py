@@ -7,13 +7,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+import asyncio
+import json
+
+from fastapi import FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import pipeline, tts
+from app import live, pipeline, tts
 from app.retriever import corpus_info
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -80,6 +83,57 @@ async def analyze_image(file: UploadFile = File(...)) -> dict:
 async def speak(body: SpeakIn) -> Response:
     audio = await run_in_threadpool(tts.synthesize, body.text[:400])
     return Response(audio, media_type="audio/mpeg")
+
+
+@app.websocket("/ws/live")
+async def ws_live(ws: WebSocket) -> None:
+    """Live call listening.
+
+    Client -> server: binary frames of 16 kHz mono Int16 PCM; text {"type":"stop"} to end.
+    Server -> client: JSON events "transcript", "risk", and "done" with a summary.
+    """
+    await ws.accept()
+    sess = live.LiveSession()
+    stopped = asyncio.Event()
+
+    async def receive() -> None:
+        try:
+            while True:
+                msg = await ws.receive()
+                if msg.get("bytes"):
+                    sess.add_pcm16(msg["bytes"])
+                elif msg.get("text"):
+                    if json.loads(msg["text"]).get("type") == "stop":
+                        break
+                elif msg.get("type") == "websocket.disconnect":
+                    break
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        stopped.set()
+
+    receiver = asyncio.create_task(receive())
+    try:
+        while True:
+            flush = stopped.is_set()
+            cut = sess.pop_utterance(flush=flush)
+            if cut is None:
+                if flush:
+                    break
+                await asyncio.sleep(0.15)
+                continue
+            for event in await live.process_utterance(sess, *cut):
+                await ws.send_json(event)
+        await ws.send_json({"type": "done", "transcript": sess.transcript, "verdict": sess.best,
+                            "first_red_s": sess.first_red_s, "first_yellow_s": sess.first_yellow_s,
+                            "audio_s": round(sess.consumed_s, 1), "llm_calls": sess.llm_calls})
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        receiver.cancel()
+        try:
+            await ws.close()
+        except RuntimeError:
+            pass
 
 
 if STATIC.exists():

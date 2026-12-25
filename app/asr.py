@@ -18,7 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from app import cache
-from app.config import ASR_ENGINE, GEMINI_API_KEY, LOCAL_WHISPER_MODEL, TRANSCRIBE_MODEL
+from app.config import ASR_ENGINE, GEMINI_API_KEY, LIVE_ASR_MODELS, LOCAL_WHISPER_MODEL, TRANSCRIBE_MODEL
 
 SAMPLE_RATE = 16_000
 
@@ -56,6 +56,17 @@ def transcribe_array(audio: np.ndarray, engine: str | None = None) -> Transcript
     duration = len(audio) / SAMPLE_RATE
     if engine == "gemini":
         return _gemini(_to_wav(audio), duration)
+    if engine == "gemini-live":
+        # Each model has its own per-minute quota (gemini-3.5-transcribe: 10/min on
+        # Tier 1), so a long call falls through the list, and finally to local Whisper.
+        wav = _to_wav(audio)
+        for model in LIVE_ASR_MODELS:
+            try:
+                return _gemini(wav, duration, model)
+            except Exception as e:  # noqa: BLE001 - quota (429) or model errors
+                last = e
+        print(f"cloud ASR failed ({last}); falling back to local Whisper")
+        engine = "local"
     import mlx_whisper
 
     t0 = time.perf_counter()
@@ -70,7 +81,7 @@ def transcribe_array(audio: np.ndarray, engine: str | None = None) -> Transcript
     latency = int((time.perf_counter() - t0) * 1000)
     segs = [{"start": round(s["start"], 2), "end": round(s["end"], 2), "text": s["text"].strip()}
             for s in r.get("segments", []) if s["text"].strip()]
-    text = "".join(s["text"] if s["text"][-1:] in "，。！？" else s["text"] + "。" for s in segs)
+    text = "".join(s["text"] if s["text"][-1:] in "，。！？,.!?" else s["text"] + "。" for s in segs)
     return Transcript(text, "local-whisper", round(duration, 2), latency, segs)
 
 
@@ -91,8 +102,9 @@ def _to_wav(audio: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
-def _gemini(wav: bytes, duration: float) -> Transcript:
-    key = cache.make_key("asr-v1", TRANSCRIBE_MODEL, cache.make_key(wav.hex()))
+def _gemini(wav: bytes, duration: float, model: str | None = None) -> Transcript:
+    model = model or TRANSCRIBE_MODEL
+    key = cache.make_key("asr-v1", model, cache.make_key(wav.hex()))
     hit = cache.get(key)
     if hit:
         return Transcript(**hit)
@@ -101,16 +113,17 @@ def _gemini(wav: bytes, duration: float) -> Transcript:
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=GEMINI_API_KEY)
+    # the transcribe models are only served on v1beta
+    client = genai.Client(api_key=GEMINI_API_KEY, http_options=types.HttpOptions(api_version="v1beta"))
     t0 = time.perf_counter()
     resp = client.models.generate_content(
-        model=TRANSCRIBE_MODEL,
+        model=model,
         contents=[types.Part.from_bytes(data=wav, mime_type="audio/wav"),
-                  "逐字轉錄這段音訊，使用繁體中文與台灣用語，只輸出逐字稿。"],
+                  "逐字轉錄這段音訊，使用繁體中文與台灣用語，只輸出逐字稿。沒有人說話就輸出空白。"],
     )
     latency = int((time.perf_counter() - t0) * 1000)
     um = resp.usage_metadata
-    cache.log_usage(TRANSCRIBE_MODEL, "asr", um.prompt_token_count or 0, um.candidates_token_count or 0, latency)
-    t = Transcript((resp.text or "").strip(), "gemini", round(duration, 2), latency, [])
+    cache.log_usage(model, "asr", um.prompt_token_count or 0, um.candidates_token_count or 0, latency)
+    t = Transcript((resp.text or "").strip(), model, round(duration, 2), latency, [])
     cache.put(key, t.__dict__)
     return t
