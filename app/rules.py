@@ -176,8 +176,12 @@ def normalize(text: str) -> str:
     # Screenshots wrap long lines inside a chat bubble ("驗證\n碼"): join a line
     # break unless it follows the end of a sentence, so a sentence is judged whole.
     text = re.sub(r"(?<![。！？!?：:\n])\n(?!\n)", "", text)
-    # Whisper and OpenCC write 身份; official notices write 身分.
-    return text.replace("身份", "身分")
+    # Some models put spaces between Chinese characters ("這 是 台 北").
+    text = re.sub(r"(?<=[\u4e00-\u9fff，。？！、])[ \t]+(?=[\u4e00-\u9fff，。？！、])", "", text)
+    # Speech-to-text spellings -> the wording of official notices.
+    for a, b in (("身份", "身分"), ("賬", "帳"), ("偵察不公開", "偵查不公開")):
+        text = text.replace(a, b)
+    return text
 
 
 def level_for(score: int) -> str:

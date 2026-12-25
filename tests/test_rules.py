@@ -99,3 +99,10 @@ def test_wrapped_screenshot_lines_keep_the_negation_guard():
     r = analyze_text(text)
     assert "credential" not in r.signals
     assert r.level == "green"
+
+
+def test_asr_spelling_variants_are_normalized():
+    r = analyze_text("偵察不公開，您的賬戶 涉 嫌 洗 錢，請 轉 到 監 管 帳 戶。")
+    assert "secrecy" in r.signals
+    assert "fake_official" in r.tactics
+    assert "涉嫌洗錢" in r.text
