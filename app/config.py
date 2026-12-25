@@ -15,7 +15,7 @@ JUDGE_MODEL = os.getenv("GEMINI_JUDGE_MODEL", "gemini-3.5-flash-lite")
 VISION_MODEL = os.getenv("GEMINI_VISION_MODEL", "gemini-3.5-flash")
 EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
 TRANSCRIBE_MODEL = os.getenv("GEMINI_TRANSCRIBE_MODEL", "gemini-3.5-transcribe")
-ASR_ENGINE = os.getenv("ASR_ENGINE", "local")
+ASR_ENGINE = os.getenv("ASR_ENGINE", "gemini-live")
 # Live calls need ~1 s per chunk; on an 8 GB laptop local Whisper takes 7-10 s, so live uses the cloud.
 LIVE_ASR_ENGINE = os.getenv("LIVE_ASR_ENGINE", "gemini-live")
 LIVE_ASR_MODELS = [m.strip() for m in os.getenv(
