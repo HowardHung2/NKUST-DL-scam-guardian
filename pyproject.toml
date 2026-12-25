@@ -1,0 +1,25 @@
+[project]
+name = "scam-guardian"
+version = "0.1.0"
+description = "Voice-first scam checker for older adults: live call listening, voice messages and message screenshots"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "python-dotenv>=1.0",
+    "google-genai>=1.0",
+    "edge-tts>=6.1",
+    "numpy>=1.26",
+    "opencc-python-reimplemented>=0.1.7",
+]
+
+[project.optional-dependencies]
+local-asr = ["mlx-whisper>=0.4"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

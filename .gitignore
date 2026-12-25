@@ -2,3 +2,10 @@
 __pycache__/
 .DS_Store
 Thumbs.db
+
+# Project
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+*.sqlite
