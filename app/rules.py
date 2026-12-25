@@ -173,7 +173,11 @@ def normalize(text: str) -> str:
     text = (text or "").strip()
     if _s2tw is not None:
         text = _s2tw.convert(text)
-    return text
+    # Screenshots wrap long lines inside a chat bubble ("驗證\n碼"): join a line
+    # break unless it follows the end of a sentence, so a sentence is judged whole.
+    text = re.sub(r"(?<![。！？!?：:\n])\n(?!\n)", "", text)
+    # Whisper and OpenCC write 身份; official notices write 身分.
+    return text.replace("身份", "身分")
 
 
 def level_for(score: int) -> str:

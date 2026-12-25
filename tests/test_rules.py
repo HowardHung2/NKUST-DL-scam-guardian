@@ -91,3 +91,11 @@ def test_every_tactic_and_signal_has_a_source():
     from app.rules import SIGNALS, TACTICS
     assert all(t.sources for t in TACTICS)
     assert all(v[3] for v in SIGNALS.values())
+
+
+def test_wrapped_screenshot_lines_keep_the_negation_guard():
+    # A chat bubble wrapped "請勿提供密碼或驗證碼" across lines.
+    text = "【玉山銀行】繳款截止日1/1\n5。本行絕不會以簡訊要求您提供密碼\n或驗證碼，如有疑問請撥打客服。"
+    r = analyze_text(text)
+    assert "credential" not in r.signals
+    assert r.level == "green"
