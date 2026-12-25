@@ -29,13 +29,15 @@ async def _synth(text: str, voice: str, rate: str) -> bytes:
     return bytes(audio)
 
 
-def synthesize(text: str, voice: str | None = None, rate: str = "-10%", retries: int = 3) -> bytes:
+def synthesize(text: str, voice: str | None = None, rate: str = "-10%", retries: int = 3,
+               timeout_s: float = 15.0) -> bytes:
     """MP3 bytes. Slightly slower than normal for older listeners; retries
     because the free service sometimes drops a connection."""
     last: Exception | None = None
     for _ in range(retries):
         try:
-            data = asyncio.run(_synth(text, voice or TTS_VOICE, rate))
+            # the free service can hang without closing: never wait forever
+            data = asyncio.run(asyncio.wait_for(_synth(text, voice or TTS_VOICE, rate), timeout_s))
             if data:
                 return data
         except Exception as e:  # noqa: BLE001 - edge-tts raises several types
