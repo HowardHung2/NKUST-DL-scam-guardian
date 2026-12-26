@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import asdict
 
@@ -9,12 +10,19 @@ from app.judge import fuse, llm_judge
 from app.retriever import search
 from app.rules import TACTIC_EN, analyze_text
 
+log = logging.getLogger(__name__)
+
 
 def analyze(text: str, source: str = "text", use_llm: bool = True, lang: str = "zh") -> dict:
     t0 = time.perf_counter()
     rule = analyze_text(text)
     matches = search(rule.text)
-    llm = llm_judge(rule.text, rule, source, matches, lang=lang) if use_llm and rule.text else None
+    llm = None
+    if use_llm and rule.text:
+        try:
+            llm = llm_judge(rule.text, rule, source, matches, lang=lang)
+        except Exception as e:  # noqa: BLE001 - no key, no network or no quota: rules and 165 matching still answer
+            log.warning("LLM judge unavailable, answering with L1 + L2 only: %s", e)
     final = fuse(rule, llm, matches, lang=lang)
     return {
         "source": source,

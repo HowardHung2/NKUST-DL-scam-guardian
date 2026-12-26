@@ -117,18 +117,22 @@ Every number below is made by a script and shown, with its formula, on the websi
 
 ## 5. How to Run It
 
-1. Install the packages: `uv sync` (or `pip install -r requirements.txt`; add `--extra local-asr` on an Apple Silicon Mac for the offline Whisper fallback).
+1. Install the packages: `uv sync` (on an Apple Silicon Mac, `uv sync --extra local-asr` also installs the offline Whisper fallback), or `pip install -r requirements.txt`.
 2. Copy `.env.example` to `.env` and put your own `GEMINI_API_KEY` in it. **Never upload `.env`.**
 3. Run: `uv run uvicorn app.main:app --port 8000`, then open <http://127.0.0.1:8000>.
 
-The microphone needs `localhost` / `127.0.0.1` or HTTPS. Tested in Chrome. Turn on **Test mode** (top right) to try the samples without a phone call. Other scripts:
+The microphone needs `localhost` / `127.0.0.1` or HTTPS. Tested in Chrome. Turn on **Test mode** (top right) to try the samples without a phone call.
 
-- `uv run pytest`: 27 unit tests of the rules, the retriever, the fusion and the website's rule tables (no API key needed).
+Without a key, the *How it works*, *Results* and *References* pages and the unit tests still work, but the three inputs need Gemini (speech can also use local Whisper on an Apple Silicon Mac). If the LLM cannot be reached during a check (no key, no network, no quota), the answer falls back to the L1 rules and L2 phrases instead of failing.
+
+Other scripts:
+
+- `uv run pytest`: 28 unit tests of the rules, the retriever, the fusion, the no-LLM fallback and the website's rule tables (no API key needed).
 - `uv run python eval/run_eval.py`: the main evaluation (44 texts + 10 screenshots).
 - `uv run python eval/make_samples.py`, then `uv run python eval/run_samples.py`: build and score the test-mode samples.
 - `uv run python eval/run_samples.py --user`: score your own screenshots. Put each message in its own folder under `samples/user/`, named `…_scam` or `…_legit`, with the images as `1.png`, `2.png`… ([how](samples/user/README.md)). This folder is never committed.
 - `uv run python eval/make_call_audio.py`, then `uv run python eval/live_replay.py data/calls/*.wav`: make synthetic calls and stream them through live mode.
-- `uv run python eval/capture_screens.py`: retake the screenshots above (needs Chrome and the running app).
+- `uv run python eval/capture_screens.py`: retake the screenshots (needs Chrome and the running app); add `--lang=en` for the English set in `images/en/`.
 
 ## 6. AI Tools Used
 

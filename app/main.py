@@ -90,7 +90,10 @@ async def analyze_images(files: list[UploadFile] = File(...), lang: str = Form("
             raise HTTPException(400, "please upload images (PNG or JPG)")
         images.append((await _read(f), mime))
     lang = _lang(lang)
-    out = await run_in_threadpool(pipeline.analyze_images, images, lang)
+    try:
+        out = await run_in_threadpool(pipeline.analyze_images, images, lang)
+    except Exception as e:  # reading screenshots needs Gemini (no key, no network or no quota)
+        raise HTTPException(503, f"could not read the screenshots: {e}") from e
     out["speech"] = tts.speech_text(out["verdict"], lang)
     return out
 

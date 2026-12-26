@@ -26,7 +26,7 @@ Most sources are in Chinese; the titles below are English summaries.
 | S11 | [An SMS saying "parcel customs duty unpaid"?](https://health.tvbs.com.tw/nutrition/367842) | TVBS reporting the CIB, Customs and Chunghwa Post | — | Summary |
 | S12 | [Happy about an invoice-prize e-mail, then all the money is gone: the Ministry of Finance's two tips](https://www.ctee.com.tw/news/20250826700859-430104) | Commercial Times (China Times) reporting the Ministry of Finance | 2025-08-26 | Full text |
 | P1 | [Combating Phone Scams with LLM-based Detection: Where Do We Stand?](https://arxiv.org/abs/2409.11643) | Paper, arXiv:2409.11643 | 2024 | Summary |
-| P2 | ["It Warned Me Just at the Right Moment": LLM-based Real-time Detection of Phone Scams](https://arxiv.org/abs/2502.03964) | Paper, arXiv:2502.03964 | 2025 | Summary |
+| P2 | ["It Warned Me Just at the Right Moment": Exploring LLM-based Real-time Detection of Phone Scams](https://arxiv.org/abs/2502.03964) | Paper, arXiv:2502.03964 | 2025 | Summary |
 
 ## Rules and their sources
 
@@ -90,7 +90,7 @@ The rules match keywords; long sentences and rare wording are left to the layer-
 | S11 | [手機收到「包裹關稅未繳」簡訊？](https://health.tvbs.com.tw/nutrition/367842) | TVBS 轉述刑事局、關務署、中華郵政 | — | 摘要 |
 | S12 | [收到發票中獎Email好開心 一點錢被騙光好傷心 財政部教2招別受騙](https://www.ctee.com.tw/news/20250826700859-430104) | 工商時報（中時新聞網）轉述財政部 | 2025-08-26 | 全文 |
 | P1 | [Combating Phone Scams with LLM-based Detection: Where Do We Stand?](https://arxiv.org/abs/2409.11643) | 論文 arXiv:2409.11643 | 2024 | 摘要 |
-| P2 | ["It Warned Me Just at the Right Moment": LLM-based Real-time Detection of Phone Scams](https://arxiv.org/abs/2502.03964) | 論文 arXiv:2502.03964 | 2025 | 摘要 |
+| P2 | ["It Warned Me Just at the Right Moment": Exploring LLM-based Real-time Detection of Phone Scams](https://arxiv.org/abs/2502.03964) | 論文 arXiv:2502.03964 | 2025 | 摘要 |
 
 ### 規則 ↔ 來源
 

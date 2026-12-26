@@ -117,18 +117,22 @@
 
 ## 5. 執行方式
 
-1. 安裝套件：`uv sync`（或 `pip install -r requirements.txt`；Apple Silicon Mac 可加 `--extra local-asr` 取得離線 Whisper 備援）。
+1. 安裝套件：`uv sync`（Apple Silicon Mac 用 `uv sync --extra local-asr` 可一併安裝離線 Whisper 備援），或 `pip install -r requirements.txt`。
 2. 複製 `.env.example` 為 `.env`，填入自己的 `GEMINI_API_KEY`。**不要上傳 `.env`。**
 3. 執行：`uv run uvicorn app.main:app --port 8000`，開啟 <http://127.0.0.1:8000>。
 
-麥克風需要 `localhost`／`127.0.0.1` 或 HTTPS；已在 Chrome 測試。打開右上角的**測試模式**，不用真的接電話也能試。其他指令：
+麥克風需要 `localhost`／`127.0.0.1` 或 HTTPS；已在 Chrome 測試。打開右上角的**測試模式**，不用真的接電話也能試。
 
-- `uv run pytest`：27 個單元測試（規則、檢索、融合與網站規則表），不需金鑰。
+沒有金鑰時，「判斷方式」「實驗成果」「參考文獻」頁與單元測試仍可使用，但三種輸入需要 Gemini（語音在 Apple Silicon Mac 上也可改用本機 Whisper）。判斷時若連不上 LLM（沒有金鑰、沒有網路或額度用完），會改用 L1 規則與 L2 官方話術回答，不會出錯中斷。
+
+其他指令：
+
+- `uv run pytest`：28 個單元測試（規則、檢索、融合、沒有 LLM 時的備援與網站規則表），不需金鑰。
 - `uv run python eval/run_eval.py`：主要評估（44 則文字＋10 張截圖）。
 - `uv run python eval/make_samples.py`，再 `uv run python eval/run_samples.py`：產生並計分測試模式樣本。
 - `uv run python eval/run_samples.py --user`：計分你自己的截圖。每則訊息在 `samples/user/` 底下開一個資料夾，名稱結尾 `…_scam` 或 `…_legit`，圖片命名 `1.png`、`2.png`…（[說明](samples/user/README.md)）。這個資料夾不會進版控。
 - `uv run python eval/make_call_audio.py`，再 `uv run python eval/live_replay.py data/calls/*.wav`：產生合成通話並模擬即時旁聽。
-- `uv run python eval/capture_screens.py`：重拍上面的截圖（需要 Chrome 與執行中的 app）。
+- `uv run python eval/capture_screens.py`：重拍截圖（需要 Chrome 與執行中的 app）；加 `--lang=en` 重拍 `images/en/` 的英文版。
 
 ## 6. 使用的 AI 工具
 
