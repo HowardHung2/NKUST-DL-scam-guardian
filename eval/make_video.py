@@ -81,11 +81,22 @@ NORMAL_APP = (51.6, 56.8, "App：這是家人跟你約好要帶你去看醫生�
               "App (spoken): A normal family call about a doctor visit. Not a scam, don't worry.")
 YELLOW_AT, RED_AT, CALL_T0 = 23.4, 33.0, 4.1   # measured from the light's colour in the recording
 GREEN_AT, ALERT_OFF, RESULT_AT = 14.6, 75.3, 84.0
+NORMAL_T0 = 3.9   # call clock zero of the normal call (its screen shows 0:31 at raw 35 s)
 NORMAL_GREEN_AT, NORMAL_RESULT_AT = 14.7, 51.0
 
 
 def scam_screen(r):
+    return _scam_screen(r) + (call_clock(min(r, RESULT_AT)),)   # the clock stops when the call ends
+
+
+def normal_screen(r):
+    return _normal_screen(r) + (call_clock(min(r, NORMAL_RESULT_AT) - NORMAL_T0 + CALL_T0),)
+
+
+def _scam_screen(r):
     """English for what the Chinese app screen shows at raw time r of the scam recording (read from its frames)."""
+    if r < CALL_T0:
+        return ("首頁 = HOME PAGE", "Tap 通話旁聽 (\"listen to a call\") to start.", INK)
     if r < GREEN_AT:
         return ("聆聽中 = LISTENING", "The app listens to the call on speakerphone.", INK)
     if r < YELLOW_AT:
@@ -98,16 +109,16 @@ def scam_screen(r):
     if r < RESULT_AT:
         return ("詐騙 = SCAM", "Each sentence heard is listed; risky ones are tagged in red.", RED)
     if r < 94.4:
-        return ("詐騙 = SCAM   100 / 100", "The final answer, read aloud (see subtitles).", RED)
-    return ("假冒機構(公務員)詐騙 = Impersonating officials", "Why: risk 100 / 100, with the suspicious sentences listed.", RED)
+        return ("詐騙 = SCAM", "Final answer: risk 100 / 100, read aloud (see subtitles).", RED)
+    return ("詐騙 = SCAM", "Why: risk 100 / 100, type \"impersonating officials\". The suspicious sentences are listed.", RED)
 
 
-def normal_screen(r):
+def _normal_screen(r):
     if r < NORMAL_GREEN_AT:
         return ("聆聽中 = LISTENING", "The app listens to the call on speakerphone.", INK)
     if r < NORMAL_RESULT_AT:
         return ("安全 = SAFE", "", GREEN)
-    return ("安全 = SAFE   0 / 100", "The final answer, read aloud (see subtitles).", GREEN)
+    return ("安全 = SAFE", "Final answer: risk 0 / 100, read aloud (see subtitles).", GREEN)
 
 
 def font(size, bold=False, cjk=False):
@@ -468,7 +479,70 @@ def outro_card():
 SUB_EN, SUB_ZH = font(42, True), font(36, cjk=True)
 
 
+APP_BOX = (200, 0, 1720, 1080)        # the app column of a call frame; the empty page sides are dropped
+APP_H = 1000
+APP_W = round((APP_BOX[2] - APP_BOX[0]) * APP_H / (APP_BOX[3] - APP_BOX[1]))
+APP_X, APP_Y = 24, 40
+PANEL = (APP_X + APP_W + 28, APP_Y, W - 24, APP_Y + APP_H)
+
+
+def finish_split(img: Image.Image, sub, tag, badge, note) -> Image.Image:
+    """Real-call layout (V3): the recording on the left, untouched; a fixed English panel on the right."""
+    head, body, col, clock = note
+    out = Image.new("RGB", (W, H), PAPER)
+    out.paste(img.convert("RGB").crop(APP_BOX).resize((APP_W, APP_H), Image.LANCZOS), (APP_X, APP_Y))
+    d = ImageDraw.Draw(out, "RGBA")
+    x0, y0, x1, y1 = PANEL
+    pw = x1 - x0 - 64
+    d.rounded_rectangle(PANEL, radius=26, fill="white")
+    d.rounded_rectangle([x0, y0, x1, y0 + 14], radius=7, fill=col)
+    lab, grey = font(22, True), (118, 118, 118)
+    y = y0 + 44
+    parts = tag.split("·", 1)
+    d.text((x0 + 32, y), parts[0].strip(), font=font(26, True), fill=ACCENT)
+    y += 38
+    for r in wrap(d, parts[1].strip() if len(parts) > 1 else "two people acting, recorded with permission", font(23), pw):
+        d.text((x0 + 32, y), r, font=font(23), fill=grey); y += 32
+    y += 34
+    d.text((x0 + 32, y), "CALL TIME", font=lab, fill=grey); y += 30
+    d.text((x0 + 32, y), clock, font=font(76, True), fill=INK); y += 112
+    d.text((x0 + 32, y), "THE LIGHT", font=lab, fill=grey); y += 38
+    zh, en = head.split(" = ", 1)
+    d.ellipse([x0 + 32, y, x0 + 112, y + 80], fill=col)
+    ty = y - 4
+    for r in wrap(d, en, font(38, True), pw - 100):
+        d.text((x0 + 132, ty), r, font=font(38, True), fill=INK); ty += 46
+    d.text((x0 + 132, ty + 2), zh, font=font(28, cjk=True), fill=grey)
+    y = max(y + 80, ty + 40) + 46
+    if body:
+        d.text((x0 + 32, y), "THE SCREEN SAYS", font=lab, fill=grey); y += 36
+        for r in wrap(d, body, font(30), pw):
+            d.text((x0 + 32, y), r, font=font(30), fill=INK); y += 42
+    if badge:  # the key moment, pinned to the panel bottom
+        text, bcol = badge
+        rows = [r for part in text.split("·") for r in wrap(d, part.strip(), font(30, True), pw - 30)]
+        bh = 30 + 40 * len(rows)
+        d.rounded_rectangle([x0 + 20, y1 - 20 - bh, x1 - 20, y1 - 20], radius=18, fill=bcol + (255,))
+        by = y1 - 20 - bh + 15
+        for r in rows:
+            d.text((x0 + 44, by), r, font=font(30, True), fill=(30, 20, 0) if bcol == YELLOW else "white"); by += 40
+    if sub:  # subtitles under the recording only
+        en_s, zh_s = sub
+        rows = [(r, SUB_ZH, (255, 236, 170), 50) for r in (wrap(d, zh_s, SUB_ZH, APP_W - 120) if zh_s else [])]
+        rows += [(r, SUB_EN, (255, 255, 255), 56) for r in wrap(d, en_s, SUB_EN, APP_W - 120)]
+        pad, cx = 18, APP_X + APP_W / 2
+        top = APP_Y + APP_H - 24 - sum(r[3] for r in rows) - 2 * pad
+        widest = max(d.textlength(r, font=f) for r, f, _, _ in rows)
+        d.rounded_rectangle([cx - widest / 2 - 30, top, cx + widest / 2 + 30, APP_Y + APP_H - 24], radius=16, fill=(0, 0, 0, 200))
+        yy = top + pad
+        for r, f, c, h in rows:
+            d.text((cx, yy), r, font=f, fill=c, anchor="ma"); yy += h
+    return out
+
+
 def finish(img: Image.Image, sub, tag, badge, note=None) -> Image.Image:
+    if note:
+        return finish_split(img, sub, tag, badge, note)
     img = img.convert("RGB").copy()
     d = ImageDraw.Draw(img, "RGBA")
     if tag:
@@ -498,27 +572,6 @@ def finish(img: Image.Image, sub, tag, badge, note=None) -> Image.Image:
         for r, f, col, h in rows:
             d.text((W / 2, y), r, font=f, fill=col, anchor="ma")
             y += h
-    if note:  # English for the Chinese app screen, bottom-right just above the subtitles
-        head, body, col = note
-        zh, en = head.split(" = ", 1) if " = " in head else ("", head)
-        fz, fe, fb, fl = font(34, cjk=True), font(34, True), font(28), font(20, True)
-        rows = wrap(d, body, fb, 760) if body else []
-        hw = (d.textlength(zh + "  =  ", font=fz) if zh else 0) + d.textlength(en, font=fe)
-        w = max([hw] + [d.textlength(r, font=fb) for r in rows]) + 92
-        h = 44 + 48 + 38 * len(rows) + 22
-        bottom = (top - 16) if sub else H - 60
-        x1, x0, y0 = W - 28, W - 28 - w, bottom - h
-        d.rounded_rectangle([x0, y0, x1, bottom], radius=20, fill=(255, 255, 255, 245), outline=col + (255,), width=5)
-        d.text((x0 + 28, y0 + 16), "THE SCREEN SAYS", font=fl, fill=ACCENT)
-        d.ellipse([x0 + 28, y0 + 56, x0 + 54, y0 + 82], fill=col)
-        x = x0 + 68
-        if zh:
-            d.text((x, y0 + 48), zh, font=fz, fill=INK); x += d.textlength(zh, font=fz)
-            d.text((x, y0 + 48), "  =  ", font=fe, fill=(120, 120, 120)); x += d.textlength("  =  ", font=fe)
-        d.text((x, y0 + 48), en, font=fe, fill=INK)
-        y = y0 + 98
-        for r in rows:
-            d.text((x0 + 28, y), r, font=fb, fill=(60, 66, 70)); y += 38
     return img
 
 
