@@ -6,8 +6,10 @@
 
 ## Demo Video
 
-<!-- TODO: replace VIDEO_ID after the video is uploaded, and write its real length -->
-[![Watch the demo video](https://img.youtube.com/vi/VIDEO_ID/hqdefault.jpg)](https://www.youtube.com/watch?v=VIDEO_ID)
+<!-- TODO: replace VIDEO_ID after the video is uploaded -->
+[![Watch the demo video (3 min 13 s): a real acted scam call turns red at 0:29, before any money is asked](images/video-cover.png)](https://www.youtube.com/watch?v=VIDEO_ID)
+
+*3 min 13 s, simple English narration and subtitles. First a real call on speakerphone, acted by two people who agreed to be recorded (the names in the call are made up), then screenshots, a real message I received, the architecture and the results.*
 
 ## Screenshots
 
@@ -102,13 +104,14 @@ Every number below is made by a script and shown, with its formula, on the websi
 | Screenshots | 10 of the test messages drawn as SMS images, through the vision path | 9 / 10 correct |
 | Simulated samples ([`samples/`](samples/)) | 4 calls, 6 voice messages, 4 SMS and 2 two-page e-mails, synthetic voices / drawn images | 16 / 16 correct |
 | **Developer's real data** | 10 messages I actually received (SMS, iMessage, LINE, e-mail; 22 screenshots, 7 scam, 3 normal). A friend's name and phone number were blacked out; the images stay on my computer and only the verdicts are published in [`eval/real_results.json`](eval/real_results.json) | 90% accuracy, 7 / 7 scams flagged, 1 / 3 false alarms |
-| Live calls | 49 s synthetic "household office → police → prosecutor" call, 3 browser runs | red at **24.1, 24.2, 27.5 s**; a normal call from a son stayed green |
+| **Real acted call** (in the video) | Two people acted the "household office → police" script on speakerphone in a normal room; the screen was recorded with the app running | yellow at **0:19** ("someone used your ID card"), red at **0:29**, before any request for money; a real normal call (a daughter booking a doctor visit) stayed green the whole time |
+| Live calls, synthetic | 49 s synthetic "household office → police → prosecutor" call, 3 browser runs | red at **24.1, 24.2, 27.5 s**; a normal call from a son stayed green |
 
 - **What works well**: every scam in every set was flagged. The three layers together cut false alarms from 3 to 1 on the main set. In live mode the trigger was always "I'll transfer you to the police" (spoken 18.2–23.7 s), so the warning came 0.4–3.8 s after that sentence ended, long before the request to move money (44 s). Two-page e-mails are merged into one message correctly.
 - **What does not work yet, and why**:
   - On real data the score was **80% before the recall-first fix**; the fix was made *after* seeing that error, so 90% is no longer a score on unseen data. The two sets not used for the fix (44 texts, 16 samples) kept exactly the same scores. A harsher option ("any known scam type is at least yellow") would have added 3 false alarms, so I did not use it.
   - False alarms: a real-looking Ministry of Finance tax-refund notice (main set), and a real government "111" SMS with a verification code (real set). The system does not trust sender short codes, because they can be spoofed.
-  - Speech-to-text still mishears some words (e.g. 偵查 → 偵察). All test calls use synthetic voices, not real phone audio with line noise. The sets are small: with 44 items the 95% interval of the accuracy is about 85–99.6%.
+  - Speech-to-text still mishears some words (e.g. 偵查 → 偵察). The live tests are one acted call on speakerphone plus synthetic calls: there is no real scam recording or phone-line noise yet. The sets are small: with 44 items the 95% interval of the accuracy is about 85–99.6%.
 - **Speed**: about 1.5 s speech-to-text per chunk + about 1.2 s for the LLM, so the light updates 3–4 s after a sentence ends. Screenshot: about 2–3 s. Text: about 1.5 s.
 - **Cost**: all evaluation and testing so far used a few NT$ of Gemini credit. Every paid answer is cached, so reruns are free.
 - **What I would add next**: more real (permitted) messages and phone recordings for a fair test, a check of the sender's real domain in e-mails, a family-notification button that really sends a LINE message, and a Taiwanese Hokkien speech model.
@@ -130,16 +133,16 @@ The microphone needs `localhost` / `127.0.0.1` or HTTPS. Tested in Chrome. Turn 
 
 ## 6. AI Tools Used
 
-Claude Code (Claude Opus) helped plan the project, write and test the code, write the evaluation set and the synthetic samples, and draft this README. I checked the results, labelled my real messages and checked the sources myself.
+Claude Code (Claude Opus) and I worked together to plan the project, write and test the code, and write the evaluation data and the synthetic samples. I provided the labels and the sources of the real messages, and I checked the work myself.
 
 ## 7. References and Credits
 
-- **Main data source**: National Police Agency, [165 Dashboard: Scam Methods (165打詐儀錶板「詐騙手法」)](https://165dashboard.tw/fraud-method): 25 scam types and 288 official scam phrases, retrieved 2026-12-26 into `app/knowledge/165_fraud_methods.json`. All sources with their use in the rules: [docs/SOURCES.md](docs/SOURCES.md) and the website's *How it works* page.
+- **Main data source**: National Police Agency, [165 Dashboard: Scam Methods (165打詐儀錶板「詐騙手法」)](https://165dashboard.tw/fraud-method): 25 scam types and 288 official scam phrases, retrieved 2026-12-26 into `app/knowledge/165_fraud_methods.json`. All sources with their use in the rules: [docs/SOURCES.md](docs/SOURCES.md) (in Chinese) and the website's *How it works* page.
 - **Official news releases**: [NPA: fake police/prosecutor scam analysis, 1st half of 2025 (S1)](https://www.moi.gov.tw/News_Content.aspx?n=4&s=330876); [NPA: fake household office + police chain scam (S2)](https://www.moi.gov.tw/News_Content.aspx?n=4&s=339591); [CNA: SMS scams up 3× in November 2026 (S4)](https://www.cna.com.tw/news/asoc/202612230170.aspx); [MOI: fake 165 calls (S5)](https://www.moi.gov.tw/News_Content.aspx?n=2&s=323333); [Commercial Times quoting the Ministry of Finance: fake invoice-prize e-mails, the platform never asks for card details (S12)](https://www.ctee.com.tw/news/20250826700859-430104).
 - **Papers**: [Combating Phone Scams with LLM-based Detection: Where Do We Stand? (arXiv:2409.11643)](https://arxiv.org/abs/2409.11643); ["It Warned Me Just at the Right Moment": Exploring LLM-based Real-time Detection of Phone Scams (arXiv:2502.03964)](https://arxiv.org/abs/2502.03964); [Robust Speech Recognition via Large-Scale Weak Supervision (Whisper, arXiv:2212.04356)](https://arxiv.org/abs/2212.04356); [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (NeurIPS 2020, arXiv:2005.11401)](https://arxiv.org/abs/2005.11401); Robertson & Zaragoza, [The Probabilistic Relevance Framework: BM25 and Beyond (2009)](https://doi.org/10.1561/1500000019); [Multimodal Large Language Models for Phishing Webpage Detection and Identification (eCrime 2024, arXiv:2408.05941)](https://arxiv.org/abs/2408.05941). The website's *References* page says how each one is used.
 - **Documentation**: [Gemini API](https://ai.google.dev/gemini-api/docs), [FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/), [AudioWorklet (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet).
 - **Models and services**: Google Gemini 3.5 Flash / Flash-Lite / Transcribe, OpenAI Whisper large-v3-turbo (MLX port by mlx-community), Microsoft Edge TTS through [edge-tts](https://github.com/rany2/edge-tts).
-- **Data**: the 44 test messages, the calls and all samples in `samples/` are made up by me. The real-data set is messages I received myself; it is not in the repository, a third person's name and phone number were blacked out before the images were sent to Gemini, and only verdicts are published.
-- **Voices**: synthetic voices only (Microsoft Edge TTS: `zh-TW-HsiaoChenNeural`, `zh-TW-HsiaoYuNeural`, `zh-TW-YunJheNeural`, `en-US-AvaNeural`), for the spoken answers, the test calls and the voice-message samples.
-- **Images and icons**: screenshots of my own app; icons drawn by me as inline SVG.
+- **Data**: the 44 test messages, the calls and all samples in `samples/` are made up by me. The real-data set is messages I received myself; it is not in the repository, a third person's name and phone number were blacked out before the images were sent to Gemini, and only verdicts are published. The two calls in the video were acted by people who agreed to be recorded; the names in them are made up, and the recordings are not in the repository.
+- **Voices**: in the video, the two acted calls are real people who agreed to be recorded, and the first sentence is my own voice; the rest of the narration is synthetic. All other voices are synthetic (Microsoft Edge TTS: `zh-TW-HsiaoChenNeural`, `zh-TW-HsiaoYuNeural`, `zh-TW-YunJheNeural`, `en-US-AvaNeural`): the app's spoken answers, the test calls and the voice-message samples.
+- **Images and icons**: screenshots of my own app; icons drawn by me as inline SVG; the video cover is drawn by my own script (`eval/make_video.py`).
 - **Code from others**: none copied; libraries are listed in `requirements.txt`.

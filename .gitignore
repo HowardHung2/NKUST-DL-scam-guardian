@@ -17,3 +17,8 @@ papers/*
 samples/user/*
 !samples/user/README.md
 !samples/user/labels-example.txt
+
+# docs/: only the source table linked from the README is published
+docs/*
+!docs/SOURCES.md
+eval/smoke5.py

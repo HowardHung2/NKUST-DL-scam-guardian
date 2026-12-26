@@ -6,8 +6,10 @@
 
 ## 示範影片
 
-<!-- TODO：影片上傳後替換 VIDEO_ID，並寫上實際長度 -->
-[![觀看示範影片](https://img.youtube.com/vi/VIDEO_ID/hqdefault.jpg)](https://www.youtube.com/watch?v=VIDEO_ID)
+<!-- TODO：影片上傳後替換 VIDEO_ID -->
+[![觀看示範影片（3 分 13 秒）：真人演出的詐騙電話在 0:29 亮紅燈，對方還沒要錢](images/video-cover.png)](https://www.youtube.com/watch?v=VIDEO_ID)
+
+*3 分 13 秒，簡單英文旁白與字幕。先看一通由兩位真人在擴音下演出、經本人同意錄製的電話（通話中的姓名為虛構），再看截圖、我本人收到的真實訊息、系統架構與成果。*
 
 ## 截圖
 
@@ -102,13 +104,14 @@
 | 截圖 | 從測試集挑 10 則畫成簡訊截圖，走讀圖流程 | 10 則對 9 則 |
 | 模擬樣本（[`samples/`](samples/)） | 4 通話、6 語音、4 簡訊、2 封兩頁 Email（合成語音／程式繪圖） | 16／16 |
 | **開發者真實資料** | 我本人實際收到的 10 則訊息（簡訊、iMessage、LINE、Email；22 張截圖，詐騙 7、正常 3）。其中朋友的姓名與電話已塗黑，圖片只留在我的電腦，只公開判斷結果 [`eval/real_results.json`](eval/real_results.json) | 準確率 90%、詐騙 7／7 全抓到、誤報 1／3 |
-| 即時旁聽 | 49 秒合成「假戶政 → 假警察 → 假檢察官」通話，瀏覽器實測 3 次 | 在 **24.1、24.2、27.5 秒**亮紅燈；兒子的正常來電全程綠燈 |
+| **真人演出通話**（影片中） | 兩位真人在一般房間以擴音演出「假戶政 → 假警察」話術，app 執行時同步錄螢幕 | **0:19** 黃燈（「有人拿您的身分證」）、**0:29** 紅燈，對方還沒提到錢；真人正常通話（女兒約看醫生）全程綠燈 |
+| 即時旁聽（合成） | 49 秒合成「假戶政 → 假警察 → 假檢察官」通話，瀏覽器實測 3 次 | 在 **24.1、24.2、27.5 秒**亮紅燈；兒子的正常來電全程綠燈 |
 
 - **做得好的地方**：每個資料集的詐騙都抓到了。三層合併讓主要測試集的誤報從 3 則降到 1 則。即時旁聽的觸發句都是「我幫您轉接警察局處理」（18.2–23.7 秒），警告在該句講完後 0.4–3.8 秒出現，遠早於要求轉帳（44 秒）。兩頁的 Email 能正確合併成一則判斷。
 - **還做不好的地方與原因**：
   - 真實資料在「召回優先」調整**前是 80%**；調整是看過那題錯誤之後才做的，所以 90% 已不是「沒看過的資料」上的成績。另外兩組沒參與調整的資料（44 則、16 樣本）成績完全不變。更激進的「只要有已知手法就至少黃燈」會多 3 則誤報，所以沒採用。
   - 誤報：一則看起來很真的財政部退稅通知（主要測試集），以及一則真的政府 111 驗證碼簡訊（真實資料）。系統不把寄件者短碼當作可信依據，因為短碼可能被冒用。
-  - 語音轉文字仍會聽錯少數字（例如偵查 → 偵察）。測試通話都是合成語音，沒有真實電話雜訊。資料量小：44 則的準確率 95% 信賴區間約 85–99.6%。
+  - 語音轉文字仍會聽錯少數字（例如偵查 → 偵察）。即時旁聽的測試只有一通真人擴音演出加上合成通話，還沒有真實詐騙錄音或電話線路雜訊。資料量小：44 則的準確率 95% 信賴區間約 85–99.6%。
 - **速度**：每段語音轉文字約 1.5 秒＋LLM 約 1.2 秒，句子講完後 3–4 秒更新燈號。截圖約 2–3 秒，文字約 1.5 秒。
 - **費用**：到目前為止所有評估與測試只用了幾塊台幣的 Gemini 額度。付費結果都有快取，重跑不再花錢。
 - **之後想加的**：收集更多（經同意的）真實訊息與通話做公平測試、檢查 Email 寄件者的真實網域、真的能傳 LINE 給家人的按鈕、台語語音模型。
@@ -130,7 +133,7 @@
 
 ## 6. 使用的 AI 工具
 
-Claude Code（Claude Opus）協助規劃專案、撰寫與測試程式、撰寫評估資料與合成樣本，並起草這份 README。結果、真實訊息的標註與資料來源由我本人檢查。
+Claude Code（Claude Opus）和我一起共同協作並規劃專案、撰寫與測試程式、撰寫評估資料與合成樣本，並由我提供真實訊息的標註與資料來源並由我本人檢查。
 
 ## 7. 參考資料與來源
 
@@ -139,7 +142,7 @@ Claude Code（Claude Opus）協助規劃專案、撰寫與測試程式、撰寫�
 - **論文**：[Combating Phone Scams with LLM-based Detection（arXiv:2409.11643）](https://arxiv.org/abs/2409.11643)、[LLM-based Real-time Detection of Phone Scams（arXiv:2502.03964）](https://arxiv.org/abs/2502.03964)、[Whisper（arXiv:2212.04356）](https://arxiv.org/abs/2212.04356)、[RAG（NeurIPS 2020，arXiv:2005.11401）](https://arxiv.org/abs/2005.11401)、Robertson & Zaragoza [BM25 and Beyond（2009）](https://doi.org/10.1561/1500000019)、[多模態 LLM 偵測釣魚網頁（eCrime 2024，arXiv:2408.05941）](https://arxiv.org/abs/2408.05941)。網站「參考文獻」頁說明每篇怎麼用。
 - **技術文件**：[Gemini API](https://ai.google.dev/gemini-api/docs)、[FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/)、[AudioWorklet（MDN）](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)。
 - **模型與服務**：Google Gemini 3.5 Flash／Flash-Lite／Transcribe、OpenAI Whisper large-v3-turbo（mlx-community 的 MLX 版本）、Microsoft Edge TTS（透過 [edge-tts](https://github.com/rany2/edge-tts)）。
-- **資料**：44 則測試訊息、測試通話與 `samples/` 裡的所有樣本都是我為本專案虛構的。真實資料是我本人收到的訊息，不放進 repo；送 Gemini 判斷前已塗黑第三人的姓名與電話，只公開判斷結果。
-- **聲音**：只使用合成語音（Microsoft Edge TTS：`zh-TW-HsiaoChenNeural`、`zh-TW-HsiaoYuNeural`、`zh-TW-YunJheNeural`、`en-US-AvaNeural`），用於語音播報、測試通話與語音訊息樣本。
-- **圖片與圖示**：自己 app 的截圖；圖示為自己繪製的 inline SVG。
+- **資料**：44 則測試訊息、測試通話與 `samples/` 裡的所有樣本都是我為本專案虛構的。真實資料是我本人收到的訊息，不放進 repo；送 Gemini 判斷前已塗黑第三人的姓名與電話，只公開判斷結果。影片中的兩通電話由經本人同意錄製的真人演出，通話中的姓名為虛構，錄音不放進 repo。
+- **聲音**：影片中的兩通電話是經本人同意錄製的真人聲音，開場第一句是我本人的聲音，其餘旁白為合成語音。其他聲音都是合成語音（Microsoft Edge TTS：`zh-TW-HsiaoChenNeural`、`zh-TW-HsiaoYuNeural`、`zh-TW-YunJheNeural`、`en-US-AvaNeural`）：app 的語音播報、測試通話與語音訊息樣本。
+- **圖片與圖示**：自己 app 的截圖；圖示為自己繪製的 inline SVG；影片封面由我自己的程式（`eval/make_video.py`）繪製。
 - **他人程式碼**：沒有複製；使用的套件列在 `requirements.txt`。
