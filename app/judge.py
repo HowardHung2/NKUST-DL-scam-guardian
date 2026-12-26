@@ -177,8 +177,10 @@ def fuse(rule: RuleResult, llm: LlmVerdict | None, matches: list[Match] | None =
     """Combine both layers.
 
     - Without the LLM, the rule score stands.
-    - The LLM decides most cases (60 %), but a strong rule hit (a bad link, or a
-      tactic plus a money request) can never be talked down below yellow.
+    - The LLM decides most cases (60 %), but strong rule evidence can never be
+      talked down below yellow. Missing a scam costs an older user far more than an
+      extra warning, so "strong" includes a known scam tactic together with a
+      warning signal (rule score >= 45), not only a bad link or a very high score.
     """
     url_reasons = [f"{u.url}：{r}" for u in rule.urls for r in u.reasons if u.score >= 30]
     official = [asdict(m) for m in (search(rule.text) if matches is None else matches)]
@@ -194,8 +196,20 @@ def fuse(rule: RuleResult, llm: LlmVerdict | None, matches: list[Match] | None =
     if rule.score >= 60 and llm.score >= 30:
         score = max(score, rule.score, llm.score)
     level = level_for(score)
-    strong_rule = any(u.score >= 55 for u in rule.urls) or rule.score >= 75
+    strong_rule = (any(u.score >= 55 for u in rule.urls) or rule.score >= 75
+                   or (bool(rule.tactics) and bool(rule.signals) and rule.score >= 45))
     if strong_rule and level == "green":
         level, score = "yellow", max(score, 30)
+    if level != "green" and llm.level == "green":
+        # The rules overruled the LLM: don't speak the LLM's "this looks fine" over a warning light.
+        msg = RULE_ONLY_MSG.get(lang, RULE_ONLY_MSG["zh"])[level]
+        tactic = (("、".join(rule.tactic_names) or "可疑訊息") if lang != "en"
+                  else (", ".join(TACTIC_EN.get(t, t) for t in rule.tactics) or "Suspicious message"))
+        note = ("規則層發現已知詐騙手法與警訊（{}），雖然 AI 判斷風險低，仍提醒您先查證。".format("、".join(
+                    e for ev in rule.evidence for e in ev.labels)) if lang != "en" else
+                "The rules found a known scam tactic plus a warning sign ({}); the AI rated it low, but we warn anyway.".format(
+                    ", ".join(e for ev in rule.evidence for e in ev.labels_en)))
+        return FinalVerdict(level, score, rule.score, llm.score, tactic, msg, msg,
+                            [e.sentence for e in rule.evidence][:3], [note, *llm.reasons], rule.sources, url_reasons, official)
     return FinalVerdict(level, score, rule.score, llm.score, llm.tactic, llm.elder_message,
                         llm.family_summary, llm.evidence, llm.reasons, rule.sources, url_reasons, official)

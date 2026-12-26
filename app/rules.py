@@ -137,6 +137,12 @@ SIGNALS: dict[str, tuple[str, tuple[str, ...], int, tuple[str, ...]]] = {
                                    r"網銀.{0,4}帳(號|密)", r"存摺", r"提款卡"), 30, ("S1", "S2", "S4")),
     "move_channel": ("要你改加 LINE 聯絡", (r"加(我的)?(LINE|line|賴)", r"LINE\s*ID", r"line\s*id",
                                           r"(LINE|line).{0,6}(定時)?回報", r"私訊"), 15, ("S1", "S4")),
+    # Fake prize / order / account notices that ask you to check a card or log in (S12: the MOF e-invoice
+    # platform never asks for card details; S4: phishing SMS that make you log in on a fake page).
+    "card_check": ("要你確認信用卡或登入帳戶", (
+        r"(確認|核對|驗證|更新|檢視|檢查).{0,12}(信用卡|付款方式|扣款方式|帳戶資料|帳戶資訊|會員資料|綁定)",
+        r"(信用卡|付款方式).{0,12}(有效|正確)", r"登入.{0,16}(確認|驗證|查詢|核對)",
+        r"(?i)confirm.{0,40}(credit card|payment method)", r"(?i)log ?in.{0,40}(confirm|verify)"), 25, ("S12", "S4")),
     "foreign_number": ("境外門號", (r"\+(84|852|855|66|233)[\s-]?\d",), 20, ("S4",)),
 }
 
@@ -213,7 +219,7 @@ def analyze_text(text: str) -> RuleResult:
         for sid, (name, patterns, _w, _src) in SIGNALS.items():
             if any(re.search(p, sentence) for p in patterns):
                 # Advice such as "請勿提供密碼" mentions a red-flag word without asking for it.
-                if guarded and sid in {"credential", "payment", "secrecy", "hand_over"}:
+                if guarded and sid in {"credential", "payment", "secrecy", "hand_over", "card_check"}:
                     continue
                 signal_hits.add(sid)
                 labels.append(name)
@@ -277,4 +283,5 @@ SIGNAL_EN: dict[str, str] = {
     "stay_on_line": "Don't hang up / call 165 on this line", "payment": "Asks for payment or transfer",
     "hand_over": "Asks you to hand over cards or cash", "credential": "Asks for personal data or codes",
     "move_channel": "Moves you to LINE", "foreign_number": "Foreign phone number",
+    "card_check": "Asks you to confirm a card or log in",
 }

@@ -137,7 +137,7 @@ function methodPage(m) {
         <ul class="ticks">
           <li>${L(`final ≥ ${p.red} 紅燈、≥ ${p.yellow} 黃燈，其餘綠燈`, `final ≥ ${p.red} red, ≥ ${p.yellow} yellow, otherwise green`)}</li>
           <li>${L("規則 ≥ 60 且 LLM ≥ 30 時取最高分（兩邊都覺得可疑就不打折）", "If rules ≥ 60 and LLM ≥ 30, take the highest (both suspicious: no discount)")}</li>
-          <li>${L("有強烈規則證據（壞網址 ≥ 55 或規則 ≥ 75）時，LLM 不能把它降成綠燈", "With strong rule evidence (a URL ≥ 55 or rules ≥ 75) the LLM can't talk it down to green")}</li>
+          <li>${L("有強烈規則證據時，LLM 不能把它降成綠燈：壞網址 ≥ 55、規則 ≥ 75，或「已知詐騙手法＋任一警訊」且規則 ≥ 45（寧可多提醒，也不要漏判）", "With strong rule evidence the LLM can't talk it down to green: a URL ≥ 55, rules ≥ 75, or a known tactic plus any warning signal with rules ≥ 45 (better an extra warning than a missed scam)")}</li>
           <li>${L("LLM 失敗時只用規則分數，系統仍可運作", "If the LLM fails, the rule score alone is used and the app keeps working")}</li>
         </ul></div>
     </div>`;
@@ -366,16 +366,18 @@ function resultsPage(r, sm = { samples: [] }) {
     ${us ? confusion(us) : ""}${sampleRows(r.user.rows, true)}
     <h3>${L("真實資料的錯誤與發現", "What the real data showed")}</h3>
     <ul class="findings">
-      <li>${L("<b>漏判 email01（假中油發票中獎）</b>：綠燈 16。AI 認為「沒有要密碼、沒有可疑連結、獎金入帳原本綁定的帳戶」而當成正常通知；它沒注意到收件人是一串陌生地址、案件代碼和假台灣大那封完全相同。只靠單封內容看不出群發模板，是目前的盲點。",
-        "<b>Missed email01 (fake CPC e-invoice prize)</b>: green 16. The AI saw no password request and no odd link, and the prize was 'paid to your linked card', so it called it a normal notice. It missed that the recipients were strangers and the case code matched the fake Taiwan Mobile mail exactly. A mass-mail template is hard to spot from one message.")}</li>
-      <li>${L("<b>誤報 msg03（政府 111 簡訊）</b>：黃燈 45。內容有「驗證碼、3 分鐘內輸入、一支電話」，規則與 AI 都當成騙驗證碼；但寄件者是政府 111 短碼。系統目前不把寄件者短碼當成可信依據（短碼也可能被冒用），所以寧可提醒。",
-        "<b>False alarm msg03 (government 111 SMS)</b>: yellow 45. 'Verification code, enter within 3 minutes, a phone number' looks like code theft to both the rules and the AI, but the sender was the official 111 short code. The system does not trust sender codes yet (they can be spoofed), so it warns.")}</li>
-      <li>${L("<b>email02（假台灣大）剛好 30 分</b>，壓在黃燈門檻上；實際使用時這類「中獎＋確認信用卡」信件分數偏低。",
-        "<b>email02 (fake Taiwan Mobile) scored exactly 30</b>, right on the yellow line: 'prize + confirm your card' mails score low.")}</li>
+      <li>${L("<b>原本漏判 email01（假中油發票中獎）</b>：綠燈 16。規則抓到「中獎」（25 分），但 AI 認為「沒要密碼、沒可疑連結、獎金入帳綁定的帳戶」給 10 分。真正的破綻是信中要你「確認綁定的信用卡為有效狀態」——財政部明確表示電子發票平台不會要求輸入信用卡資訊（來源 S12）。",
+        "<b>email01 (fake CPC e-invoice prize) was missed</b>: green 16. The rules caught the prize (25) but the AI gave 10: no password, no odd link, prize paid to your linked card. The real tell is the request to confirm your linked credit card is valid; the Ministry of Finance says its e-invoice platform never asks for card details (source S12).")}</li>
+      <li>${L("<b>修正：召回優先</b>。對長輩來說，漏判的代價遠大於多一次提醒，所以做了兩個通用調整：① 新增警訊「要你確認信用卡或登入帳戶」（來源 S12、S4，否定句如「不會要求您確認信用卡」不算）；② 「已知詐騙手法＋任一警訊」且規則 ≥ 45 分時，AI 不能把它降成綠燈；此時語音改用規則的提醒，不會在黃燈時說「看起來正常」。",
+        "<b>Fix: recall first.</b> For an older user a missed scam costs far more than an extra warning, so two general changes: (1) a new warning sign, 'asks you to confirm a card or log in' (sources S12, S4; negated advice does not count); (2) a known tactic plus any warning sign with rules ≥ 45 can't be talked down to green, and the spoken message then comes from the rules, so a yellow light never says 'looks fine'.")}</li>
+      <li>${L("<b>調整前後</b>：真實資料 80% → 90%（漏判 1 → 0，誤報 1 → 1）；email01 綠燈 16 → 黃燈 30、email02 30 → 40。為了檢查有沒有付出誤報代價，同時重跑另外兩組沒參與調整的資料：44 則文字仍是 98%、誤報 1/18；16 個模擬樣本仍是 16/16——都沒有新增誤報。也比較過更激進的「只要有任何已知手法就至少黃燈」：44 則誤報會從 1 則增加到 3 則、模擬樣本增加 1 則，所以沒有採用。",
+        "<b>Before → after</b>: real data 80% → 90% (missed 1 → 0, false alarms 1 → 1); email01 green 16 → yellow 30, email02 30 → 40. To check the cost in false alarms we reran the two sets not used for this change: the 44 texts stay at 98% with 1/18 false alarms, the 16 simulated samples stay at 16/16, so no new false alarms. A harsher rule ('any known tactic is at least yellow') would add 2 false alarms on the 44 texts and 1 on the samples, so we did not use it.")}</li>
+      <li>${L("<b>誠實揭露</b>：這次調整是看過真實資料的錯誤後才做的，所以 90% 已不是「沒看過的資料」上的成績；要客觀評估，需要再收集新的真實樣本測試。",
+        "<b>Disclosure</b>: this change was made after seeing the real-data error, so 90% is no longer a score on unseen data; a fair check needs new real samples.")}</li>
+      <li>${L("<b>仍誤報 msg03（政府 111 簡訊）</b>：黃燈 45。內容有「驗證碼、3 分鐘內輸入、一支電話」，規則與 AI 都當成騙驗證碼；但寄件者是政府 111 短碼。系統刻意不把寄件者短碼當成可信依據（短碼可能被冒用），寧可提醒。",
+        "<b>Still a false alarm: msg03 (government 111 SMS)</b>: yellow 45. 'Verification code, enter within 3 minutes, a phone number' looks like code theft to both the rules and the AI, but the sender was the official 111 short code. The system deliberately does not trust sender codes (they can be spoofed) and warns instead.")}</li>
       <li>${L("<b>msg06（假 74ounce 重複訂購＋LINE 假客服）</b>：Email 與 LINE 對話兩張截圖一起判，紅燈 79，抓到「解除分期、點金流連結」。",
         "<b>msg06 (fake 74ounce order + fake LINE support)</b>: the e-mail and the LINE chat judged together, red 79, caught 'cancel instalments, open payment link'.")}</li>
-      <li>${L("和模擬資料（16/16）相比，真實資料只有 80%：真實詐騙寫得更像官方公文、更少明顯關鍵字。我們<b>沒有</b>為了這批資料修改規則，數字如實呈現。",
-        "Compared with the simulated set (16/16), real data reached only 80%: real scams read more like official notices with fewer obvious keywords. We did <b>not</b> tune the rules on this set; the numbers are as measured.")}</li>
     </ul>`
     : `<div class="card pad empty"><p>${L("還沒有你的資料。把截圖放進 <code>samples/user/</code>（一則訊息一個資料夾，名稱結尾 <code>_scam</code> 或 <code>_legit</code>），再執行：", "No data of yours yet. Put screenshots in <code>samples/user/</code> (one folder per message, name ending in <code>_scam</code> or <code>_legit</code>), then run:")}</p>
       <pre><code>uv run python eval/run_samples.py --user</code></pre><p class="note">${L("詳細步驟見 samples/user/README.md。", "Details: samples/user/README.md.")}</p></div>`;

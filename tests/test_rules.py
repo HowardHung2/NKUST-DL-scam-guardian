@@ -112,3 +112,23 @@ def test_url_stops_before_chinese_text():
     from app.url_check import extract_urls
 
     assert extract_urls("請點 https://a-b.top/x?id=1完成驗證") == ["https://a-b.top/x?id=1"]
+
+
+def test_fake_invoice_prize_asking_to_confirm_card():
+    # Source S12: the MOF e-invoice platform never asks for card details.
+    r = analyze_text("【中油】您的電子發票中獎了（五獎），獎金將入帳至您綁定的信用卡，請前往電子發票系統確認綁定之信用卡為有效狀態。")
+    assert "prize" in r.tactics and "card_check" in r.signals
+
+
+def test_card_check_negated_is_safety_advice():
+    r = analyze_text("財政部電子發票平台不會要求您確認信用卡資料，請勿點擊不明連結。")
+    assert "card_check" not in r.signals
+
+
+def test_tactic_plus_signal_is_never_green():
+    from app.judge import LlmVerdict, fuse
+    r = analyze_text("您的發票中獎了，獎金新臺幣1,000元，請登入會員中心確認帳戶資料以便入帳。")
+    assert r.tactics and r.signals and r.score >= 45
+    v = fuse(r, LlmVerdict(level="green", score=5, tactic="無"), matches=[])
+    assert v.level == "yellow"
+    assert v.tactic != "無" and "165" in v.elder_message  # no "looks fine" spoken over a warning light

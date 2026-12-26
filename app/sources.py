@@ -46,6 +46,9 @@ SOURCES: list[dict] = [
      "url": "https://udn.com/news/story/7243/9481387", "verified": "摘要", "use_en": "Government sites always end in .gov.tw; fake tax refunds", "use": "政府網站必為 .gov.tw、假退稅"},
     {"id": "S11", "title": "手機收到「包裹關稅未繳」簡訊？", "org": "TVBS 轉述刑事局、關務署、中華郵政", "date": "—",
      "url": "https://health.tvbs.com.tw/nutrition/367842", "verified": "摘要", "use_en": "Parcel customs fee, shipping top-up, short links", "use": "包裹關稅、補運費、短網址"},
+    {"id": "S12", "title": "收到發票中獎Email好開心 一點錢被騙光好傷心 財政部教2招別受騙", "org": "工商時報（中時新聞網）轉述財政部", "date": "2025-08-26",
+     "url": "https://www.ctee.com.tw/news/20250826700859-430104", "verified": "已讀全文",
+     "use_en": "Fake invoice-prize e-mails; the real e-invoice platform never asks for credit card details", "use": "假發票中獎信；財政部電子發票平台不會要求輸入信用卡資訊"},
 ]
 
 # Papers. "file" is where the user may save the PDF (papers/ is not pushed:
