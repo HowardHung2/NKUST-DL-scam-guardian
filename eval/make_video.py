@@ -10,7 +10,7 @@ a synthetic two-screenshot e-mail run through the app, one real message the
 developer received (other people's addresses blurred), the architecture and the
 results.
 
-The first sentence uses the developer's own voice from data/video/raw/開場聲音.m4a
+The first sentence uses the developer's own voice from data/video/raw/開場聲音3.m4a
 (synthetic voice if the file is missing).
 
 Needs: the app on 127.0.0.1:8000 (the screenshot answer is cached), Google Chrome.
@@ -47,7 +47,7 @@ OUT = ROOT / "data" / "video"
 RAW = OUT / "raw"
 TTS_DIR = OUT / "tts3"
 SCAM, NORMAL = RAW / "詐騙版.mov", RAW / "正常通話.mov"
-INTRO = RAW / "開場聲音.m4a"          # the developer's own voice for the first sentence
+INTRO = RAW / "開場聲音3.m4a"          # the developer's own voice for the first sentence
 W, H, FPS, SR = 1920, 1080, 24, 48000
 CROP = (112, 76, 2992, 1696)          # the browser window inside the screen recording (16:9)
 VOICE = "en-US-AvaNeural"
@@ -538,7 +538,7 @@ def build(app_shots: dict):
 
     mine = INTRO if INTRO.exists() else None
     own = {0: norm(trim(decode(mine)))} if mine else None
-    n1 = narration("n1", ["Hello, I'm Bing-Rong. This is Scam Guardian." if mine else "Hi, I'm Bing-Rong, and this is Scam Guardian.",
+    n1 = narration("n1", ["Hello everyone, I'm Bing-Rong. This is Scam Guardian." if mine else "Hi, I'm Bing-Rong, and this is Scam Guardian.",
                           "Scam calls follow fixed scripts, but older people often face them alone.",
                           "This app listens with them, and answers with one light."], own=own)
     n2 = narration("n2", ["A real call on speakerphone, acted by two of us. Watch the light."])
