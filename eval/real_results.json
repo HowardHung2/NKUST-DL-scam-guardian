@@ -97,8 +97,8 @@
    "tactic": "假冒政府機關或驗證碼詐騙",
    "pages": 1,
    "ok": false,
-   "description": "政府 111 短碼簡訊：文化部、運動部動滋券通知",
-   "description_en": "Government 111 short-code SMS: Ministry of Culture and Ministry of Sports voucher notices"
+   "description": "政府 111 短碼簡訊：文化部、運動部動滋券通知，其中一則附驗證碼",
+   "description_en": "Government 111 short-code SMS: Ministry of Culture and Ministry of Sports voucher notices, one with a verification code"
   },
   {
    "id": "msg04_cht_promo_legit",
