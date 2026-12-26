@@ -3,6 +3,7 @@
 Needs the app running on 127.0.0.1:8000 and Google Chrome installed. It uses a
 throw-away Chrome profile. Live mode is fed a synthetic call instead of the
 microphone. Run: uv run python eval/capture_screens.py  -> images/*.png
+     uv run python eval/capture_screens.py --lang=en  -> images/en/*.png (English UI)
 """
 
 import asyncio
@@ -20,6 +21,9 @@ import websockets
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "images"
+LANG = "en" if "--lang=en" in sys.argv else "zh"   # --lang=en: the same screens in English, into images/en/
+if LANG == "en":
+    OUT = OUT / "en"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 APP = "http://127.0.0.1:8000/"
 PORT = 9333
@@ -63,6 +67,10 @@ class Tab:
     async def open(self):
         await self.call("Page.navigate", url=APP)
         await asyncio.sleep(1.5)
+        if LANG == "en" and await self.js("localStorage.getItem('lang') !== 'en'"):
+            await self.js("localStorage.setItem('lang', 'en')")  # must be set on the app's own origin
+            await self.call("Page.navigate", url=APP)
+            await asyncio.sleep(1.5)
         await self.js(FAKE_MIC)
 
     async def shot(self, name, full=False):
@@ -101,7 +109,7 @@ async def main():
             t = Tab(ws)
             await t.call("Page.enable")
 
-            await t.js("localStorage.setItem('lang','zh'); localStorage.setItem('testMode','0')")
+            await t.js(f"localStorage.setItem('lang','{LANG}'); localStorage.setItem('testMode','0')")
             if not ({"--english", "--pages"} & set(sys.argv)):  # --pages: info pages + test mode + English only
                 # 1. home, desktop and phone
                 await t.size(1280, 860)
@@ -169,13 +177,15 @@ async def main():
                 await t.shot("11-sample-preview.png")
 
                 # 6. test mode: one-click samples, answer check (voice page has no personal data)
-                await t.js("localStorage.setItem('testMode','1')")
+                await t.js(f"localStorage.setItem('lang','{LANG}'); localStorage.setItem('testMode','1')")
                 await t.open()
                 await t.js("document.getElementById('goVoice').click()")
                 await t.wait_for("document.querySelectorAll('#voiceTest .sample').length > 0")
                 await t.shot("12-test-mode.png")
 
             # 7. English version: two-page e-mail sample, answer check
+            if LANG == "en":
+                return
             await t.size(1280, 1000)
             await t.open()
             await t.js("localStorage.setItem('lang','en'); localStorage.setItem('testMode','1')")

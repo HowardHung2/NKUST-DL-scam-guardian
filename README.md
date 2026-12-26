@@ -14,22 +14,22 @@
 
 | Home: three big choices | Live call: full-screen warning | Live call: red light, flagged sentences |
 |---|---|---|
-| ![Home page with three big choices: call, voice message, screenshot, plus language menu and test-mode switch](images/01-home-desktop.png) | ![A fake prosecutor call turns red and a full-screen warning appears](images/05-live-alert.png) | ![Each sentence of the call appears; risky ones are marked with the official scam type](images/06-live-red.png) |
+| ![Home page with three big choices: call, voice message, screenshot, plus language menu and test-mode switch](images/en/01-home-desktop.png) | ![A fake prosecutor call turns red and a full-screen warning appears](images/en/05-live-alert.png) | ![Each sentence of the call appears; risky ones are marked with the official scam type](images/en/06-live-red.png) |
 
 | Fake parcel SMS screenshot → red | Normal family message → green | English version, two-page e-mail, answer check |
 |---|---|---|
-| ![Result page: red light, the risky sentence, URL warnings and similar official 165 phrases](images/03-result-screenshot-red.png) | ![Result page: green light, a normal family message](images/04-result-text-green.png) | ![English result for a two-screenshot fake bank e-mail, with the test-mode check: true answer scam, system scam 100, correct](images/13-english-email-red.png) |
+| ![Result page: red light, the risky sentence, URL warnings and similar official 165 phrases](images/en/03-result-screenshot-red.png) | ![Result page: green light, a normal family message](images/en/04-result-text-green.png) | ![English result for a two-screenshot fake bank e-mail, with the test-mode check: true answer scam, system scam 100, correct](images/13-english-email-red.png) |
 
 | How it works: every rule with its source | Results: how accuracy is measured | Test mode: one-click samples |
 |---|---|---|
-| ![Method page: table of the 25 official scam types with weights, keywords and source links](images/08-method-rules.png) | ![Results page: accuracy, recall, F1, false alarms, simulated and live numbers](images/09-results.png) | ![Voice page in test mode with simulated samples and their true answers](images/12-test-mode.png) |
+| ![Method page: table of the 25 official scam types with weights, keywords and source links](images/en/08-method-rules.png) | ![Results page: accuracy, recall, F1, false alarms, simulated and live numbers](images/en/09-results.png) | ![Voice page in test mode with simulated samples and their true answers](images/en/12-test-mode.png) |
 
 <details>
 <summary>More screenshots (phone layout, call summary, ablation, sample preview)</summary>
 
 | Phone layout | Call summary | Ablation | ⓘ sample preview: jump to the second the light turned red |
 |---|---|---|---|
-| ![Phone layout](images/02-home-mobile.png) | ![Summary after the call](images/07-live-summary.png) | ![Ablation table and F1 bars](images/10-results-ablation.png) | ![Preview dialog of the synthetic scam call with buttons for each moment](images/11-sample-preview.png) |
+| ![Phone layout](images/en/02-home-mobile.png) | ![Summary after the call](images/en/07-live-summary.png) | ![Ablation table and F1 bars](images/en/10-results-ablation.png) | ![Preview dialog of the synthetic scam call with buttons for each moment](images/en/11-sample-preview.png) |
 
 </details>
 
