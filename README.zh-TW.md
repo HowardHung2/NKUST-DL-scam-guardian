@@ -6,8 +6,7 @@
 
 ## 示範影片
 
-<!-- TODO：影片上傳後替換 VIDEO_ID -->
-[![觀看示範影片（3 分 13 秒）：真人演出的詐騙電話在 0:29 亮紅燈，對方還沒要錢](images/video-cover.png)](https://www.youtube.com/watch?v=VIDEO_ID)
+[![觀看示範影片（3 分 13 秒）：真人演出的詐騙電話在 0:29 亮紅燈，對方還沒要錢](images/video-cover.png)](https://www.youtube.com/watch?v=QbpTB31764c)
 
 *3 分 13 秒，簡單英文旁白與字幕。先看一通由兩位真人在擴音下演出、經本人同意錄製的電話（通話中的姓名為虛構），再看截圖、我本人收到的真實訊息、系統架構與成果。*
 
