@@ -80,6 +80,34 @@ SCAM_LINES = [
 NORMAL_APP = (51.6, 56.8, "App：這是家人跟你約好要帶你去看醫生和吃早餐的正常電話，不是詐騙，請放心。",
               "App (spoken): A normal family call about a doctor visit. Not a scam, don't worry.")
 YELLOW_AT, RED_AT, CALL_T0 = 23.4, 33.0, 4.1   # measured from the light's colour in the recording
+GREEN_AT, ALERT_OFF, RESULT_AT = 14.6, 75.3, 84.0
+NORMAL_GREEN_AT, NORMAL_RESULT_AT = 14.7, 51.0
+
+
+def scam_screen(r):
+    """English for what the Chinese app screen shows at raw time r of the scam recording (read from its frames)."""
+    if r < GREEN_AT:
+        return ("聆聽中 = LISTENING", "The app listens to the call on speakerphone.", INK)
+    if r < YELLOW_AT:
+        return ("安全 = SAFE (so far)", "", GREEN)
+    if r < RED_AT:
+        return ("小心 = CAREFUL", "\"This is a scam call! The household registration office never calls "
+                "to say someone took your ID card. Hang up and ignore them!\"", YELLOW)
+    if r < ALERT_OFF:
+        return ("很可能是詐騙！ = VERY LIKELY A SCAM!", "\"Hang up first, then call 165 to check.\"", RED)
+    if r < RESULT_AT:
+        return ("詐騙 = SCAM", "Each sentence heard is listed; risky ones are tagged in red.", RED)
+    if r < 94.4:
+        return ("詐騙 = SCAM   100 / 100", "The final answer, read aloud (see subtitles).", RED)
+    return ("假冒機構(公務員)詐騙 = Impersonating officials", "Why: risk 100 / 100, with the suspicious sentences listed.", RED)
+
+
+def normal_screen(r):
+    if r < NORMAL_GREEN_AT:
+        return ("聆聽中 = LISTENING", "The app listens to the call on speakerphone.", INK)
+    if r < NORMAL_RESULT_AT:
+        return ("安全 = SAFE", "", GREEN)
+    return ("安全 = SAFE   0 / 100", "The final answer, read aloud (see subtitles).", GREEN)
 
 
 def font(size, bold=False, cjk=False):
@@ -160,6 +188,7 @@ class Segment:
     tag: str = ""
     badge: object = None                  # callable(t) -> (text, rgb) | None
     marks: list = field(default_factory=list)  # narration sentence starts
+    note: object = None                   # callable(t) -> (head, body, rgb): English for the Chinese screen
 
     @property
     def dur(self):
@@ -439,7 +468,7 @@ def outro_card():
 SUB_EN, SUB_ZH = font(42, True), font(36, cjk=True)
 
 
-def finish(img: Image.Image, sub, tag, badge) -> Image.Image:
+def finish(img: Image.Image, sub, tag, badge, note=None) -> Image.Image:
     img = img.convert("RGB").copy()
     d = ImageDraw.Draw(img, "RGBA")
     if tag:
@@ -469,6 +498,27 @@ def finish(img: Image.Image, sub, tag, badge) -> Image.Image:
         for r, f, col, h in rows:
             d.text((W / 2, y), r, font=f, fill=col, anchor="ma")
             y += h
+    if note:  # English for the Chinese app screen, bottom-right just above the subtitles
+        head, body, col = note
+        zh, en = head.split(" = ", 1) if " = " in head else ("", head)
+        fz, fe, fb, fl = font(34, cjk=True), font(34, True), font(28), font(20, True)
+        rows = wrap(d, body, fb, 760) if body else []
+        hw = (d.textlength(zh + "  =  ", font=fz) if zh else 0) + d.textlength(en, font=fe)
+        w = max([hw] + [d.textlength(r, font=fb) for r in rows]) + 92
+        h = 44 + 48 + 38 * len(rows) + 22
+        bottom = (top - 16) if sub else H - 60
+        x1, x0, y0 = W - 28, W - 28 - w, bottom - h
+        d.rounded_rectangle([x0, y0, x1, bottom], radius=20, fill=(255, 255, 255, 245), outline=col + (255,), width=5)
+        d.text((x0 + 28, y0 + 16), "THE SCREEN SAYS", font=fl, fill=ACCENT)
+        d.ellipse([x0 + 28, y0 + 56, x0 + 54, y0 + 82], fill=col)
+        x = x0 + 68
+        if zh:
+            d.text((x, y0 + 48), zh, font=fz, fill=INK); x += d.textlength(zh, font=fz)
+            d.text((x, y0 + 48), "  =  ", font=fe, fill=(120, 120, 120)); x += d.textlength("  =  ", font=fe)
+        d.text((x, y0 + 48), en, font=fe, fill=INK)
+        y = y0 + 98
+        for r in rows:
+            d.text((x0 + 28, y), r, font=fb, fill=(60, 66, 70)); y += 38
     return img
 
 
@@ -498,7 +548,7 @@ async def record_app() -> dict:
 
             await t.call("Page.navigate", url=APP)
             await asyncio.sleep(1.2)
-            await t.js("localStorage.setItem('lang','zh'); localStorage.setItem('testMode','0')")
+            await t.js("localStorage.setItem('lang','en'); localStorage.setItem('testMode','0')")
             await t.call("Page.navigate", url=APP)
             await asyncio.sleep(1.5)
             imgs = [base64.b64encode((ROOT / f"samples/images/email_scam_bank_{i}.png").read_bytes()).decode() for i in (1, 2)]
@@ -603,18 +653,24 @@ def build(app_shots: dict):
     red_result = lambda t: ("RESULT  ·  scam, 100 / 100", RED)  # noqa: E731
     segs = [
         Segment(intro_card(alert_img), n1[0], n1[1]),
-        Segment(clips["pre"], n2[0], n2[1], tag=REAL_TAG),
-        Segment(A, cut(scam_audio, A.t0, A.t1), call_subs(A.t0, A.t1), tag=REAL_TAG, badge=scam_badge),
+        Segment(clips["pre"], n2[0], n2[1], tag=REAL_TAG, note=lambda t: scam_screen(clips["pre"].raw(t))),
+        Segment(A, cut(scam_audio, A.t0, A.t1), call_subs(A.t0, A.t1), tag=REAL_TAG, badge=scam_badge,
+                note=lambda t: scam_screen(A.raw(t))),
         Segment(B, cut(scam_audio, B.t0, B.t1), call_subs(B.t0, B.t1), tag="REAL CALL  ·  14 s later",
-                badge=lambda t: ("RED since 0:29  ·  the warning stays up", RED)),
+                badge=lambda t: ("RED since 0:29  ·  the warning stays up", RED),
+                note=lambda t: scam_screen(B.raw(t))),
         Segment(clips["C"], cut(scam_audio, 84.6, 94.4), call_subs(84.6, 94.4),
-                tag="REAL CALL · the app speaks its answer", badge=red_result),
-        Segment(clips["D"], n3[0], n3[1], tag="REAL CALL · summary", badge=red_result),
+                tag="REAL CALL · the app speaks its answer", badge=red_result,
+                note=lambda t: scam_screen(clips["C"].raw(t))),
+        Segment(clips["D"], n3[0], n3[1], tag="REAL CALL · summary", badge=red_result,
+                note=lambda t: scam_screen(clips["D"].raw(t))),
         Segment(clips["N"], n4[0], n4[1], tag="REAL CALL · normal family call  ·  fast-forward",
-                badge=lambda t: ("GREEN  ·  the whole call", GREEN)),
+                badge=lambda t: ("GREEN  ·  the whole call", GREEN),
+                note=lambda t: normal_screen(clips["N"].raw(t))),
         Segment(clips["NR"], cut(normal_audio, 51.0, 57.2),
                 [(NORMAL_APP[0] - 51.0, NORMAL_APP[1] - 51.0, NORMAL_APP[3], NORMAL_APP[2])],
-                tag="REAL CALL · the app speaks its answer", badge=lambda t: ("RESULT  ·  safe, 0 / 100", GREEN)),
+                tag="REAL CALL · the app speaks its answer", badge=lambda t: ("RESULT  ·  safe, 0 / 100", GREEN),
+                note=lambda t: normal_screen(clips["NR"].raw(t))),
     ]
     sh = app_shots
     m5 = n5[2]
@@ -663,10 +719,11 @@ def render(segs, path: Path) -> float:
             src = seg.image(local)
             sub = next(((en, zh) for a, b, en, zh in srt if a <= t < b), None)
             badge = seg.badge(local) if seg.badge else None
-            key = (id(src), sub, seg.tag, badge)
+            note = seg.note(local) if seg.note else None
+            key = (id(src), sub, seg.tag, badge, note)
             if key not in cache:
                 cache.clear()
-                cache[key] = finish(src, sub, seg.tag, badge)
+                cache[key] = finish(src, sub, seg.tag, badge, note)
             for p in vs.encode(av.VideoFrame.from_image(cache[key]).reformat(format="yuv420p")):
                 out.mux(p)
             while a_pos < min(len(audio), int((t + 1 / FPS) * SR)):
