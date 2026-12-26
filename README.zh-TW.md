@@ -11,99 +11,135 @@
 
 ## 截圖
 
-| 首頁（桌機） | 首頁（手機） |
-|---|---|
-| ![首頁三個大按鈕：通話、語音、截圖](images/01-home-desktop.png) | ![手機版：三個按鈕一屏可見](images/02-home-mobile.png) |
+| 首頁：三個大選項 | 通話旁聽：全螢幕警告 | 通話旁聽：紅燈與標出的句子 |
+|---|---|---|
+| ![首頁三個大選項：通話、語音、截圖，右上有語言選單與測試模式開關](images/01-home-desktop.png) | ![假檢警通話亮紅燈並跳出全螢幕警告](images/05-live-alert.png) | ![通話逐句出現，可疑句子標上官方詐騙手法](images/06-live-red.png) |
 
-| 即時旁聽：全螢幕警告 | 即時旁聽：紅燈與標記的句子 |
-|---|---|
-| ![假檢察官通話亮紅燈並跳出全螢幕警告](images/05-live-alert.png) | ![逐句顯示，可疑句子標上官方手法](images/06-live-red.png) |
+| 假包裹簡訊截圖 → 紅燈 | 正常家人訊息 → 綠燈 | 英文版：兩張截圖的 Email、對答案 |
+|---|---|---|
+| ![結果頁：紅燈、可疑句子、網址警訊與相似的 165 官方話術](images/03-result-screenshot-red.png) | ![結果頁：綠燈，正常家人訊息](images/04-result-text-green.png) | ![英文版判斷兩張截圖的假銀行 Email，測試模式顯示答案詐騙、系統詐騙 100、正確](images/13-english-email-red.png) |
 
-| 假包裹簡訊截圖 → 紅燈 | 家人訊息 → 綠燈 |
-|---|---|
-| ![結果頁：紅燈、可疑句子、三則網址警訊、相似的 165 官方話術](images/03-result-screenshot-red.png) | ![結果頁：綠燈，正常家人訊息](images/04-result-text-green.png) |
+| 判斷方式：每條規則與來源 | 實驗成果：準確率怎麼算 | 測試模式：一鍵模擬樣本 |
+|---|---|---|
+| ![判斷方式頁：25 類官方詐騙手法的權重、關鍵詞與來源連結](images/08-method-rules.png) | ![實驗成果頁：準確率、召回率、F1、誤報、模擬與即時旁聽數字](images/09-results.png) | ![語音頁的測試模式：模擬樣本與標準答案](images/12-test-mode.png) |
+
+<details>
+<summary>更多截圖（手機版、通話摘要、消融實驗、樣本預覽）</summary>
+
+| 手機版 | 通話結束摘要 | 消融實驗 | ⓘ 樣本預覽：跳到亮紅燈那一秒 |
+|---|---|---|---|
+| ![手機版](images/02-home-mobile.png) | ![通話結束後的摘要](images/07-live-summary.png) | ![消融實驗表與 F1 長條圖](images/10-results-ablation.png) | ![合成詐騙通話的預覽，每個時間點都有按鈕](images/11-sample-preview.png) |
+
+</details>
 
 ## 1. 問題與使用者
 
 | | |
 |---|---|
-| 情境 | 長輩接到「檢察官」來電、「孫子」換新號碼的 LINE、要補繳運費的簡訊，必須獨自在短時間內做決定。 |
-| 使用者 | 長輩（以及協助他們的家人），用手機或筆電瀏覽器。 |
-| 目前的問題 | 詐騙話術有固定劇本，但被害人是第一次聽到。警政署 2026 年指出，「假冒戶政、檢警一條龍」老梗仍造成民眾損失 1,912 萬元（[S2](https://www.moi.gov.tw/News_Content.aspx?n=4&s=339591)）；2026 年 11 月簡訊詐騙月增逾 3 倍（[中央社 S4](https://www.cna.com.tw/news/asoc/202612230170.aspx)）。宣導資料又長又難在通話當下使用。 |
-| 目標 | 在**通話進行中**、錢還沒轉出前提醒：第一句紅旗話術講完後幾秒內亮紅燈，正常家人通話幾乎不誤報。 |
-| 優勢 | 一個按鈕、一個燈號，結果用唸的。每條規則都對應官方來源（警政署 165 打詐儀錶板）。用白話說明「為什麼」，並整理一段可以傳給家人的摘要。警告不從喇叭播放，避免對方聽到。 |
+| 情境 | 長輩接到「檢察官」來電、「孫子」換了新號碼的 LINE、或要補繳包裹運費的簡訊，常常要獨自又匆忙地做決定。 |
+| 使用者 | 長輩（以及幫忙的家人），用手機或筆電的瀏覽器。 |
+| 現在的問題 | 詐騙電話有固定劇本，但被害人都是第一次聽到。2026 年警方指出，老套的「假戶政轉假檢警」一條龍話術仍讓民眾損失 1,912 萬元（[警政署，S2](https://www.moi.gov.tw/News_Content.aspx?n=4&s=339591)），2026 年底簡訊詐騙一個月內增加超過 3 倍（[中央社，S4](https://www.cna.com.tw/news/asoc/202612230170.aspx)）。宣導海報和網站很長，通話當下根本用不上。 |
+| 目標 | 在**通話進行中**、錢還沒轉出去之前提醒：第一句高風險的話講完後幾秒內亮紅燈。漏判的代價遠大於多一次提醒，所以系統**召回率優先**，同時讓正常家人電話的誤報維持很低。 |
+| 優點 | 一個按鈕、一盞燈、唸出來。每條規則都連到官方來源；用白話說明「為什麼」，並產生可以傳給家人的摘要。警告不從喇叭播放，詐騙者聽不到。 |
 
 ## 2. 功能
 
-- **通話即時旁聽**：電話開擴音、按一下，通話中每隔幾秒更新燈號；紅燈時全螢幕警告並震動，戴耳機時也會用聲音提醒。
-- **語音訊息**：上傳 LINE 語音或通話錄音，或現場錄音。
-- **訊息截圖**：簡訊、LINE、Email 截圖，讀出文字並檢查每個網址（仿冒網域、`.top`、短網址等）。
-- **三種輸入共用同一套判斷**：官方規則（L1）＋ 288 句官方話術比對（L2）＋ LLM（L3）。
-- **一定唸出來**：一句長輩聽得懂的話，並有「傳給家人」按鈕。
-- **一則訊息可多張截圖**：較長的 Email 可一次加入 2–6 張截圖，一次送出合併讀取並去除重疊。
+- **通話旁聽**：手機開擴音、按一個按鈕，通話進行中每幾秒更新一次燈號。紅燈時全螢幕警告並震動；戴耳機時也會唸出來。
+- **語音訊息**：上傳 LINE 語音或通話錄音，或現場錄給它聽。
+- **訊息截圖**：簡訊、LINE、Email 都可以。較長的訊息可以一次加入 **2–6 張截圖**，合併判斷並去除重疊；每個網址都會檢查（仿冒網域、`.top`、短網址…）。
+- **三種輸入用同一套判斷**：官方規則（L1）＋ 288 句官方詐騙話術比對（L2）＋ LLM（L3），一定用一句話唸出結果，並有「傳給家人」按鈕。
 - **中文／英文**：下拉選單切換整個網站；英文模式下說明與語音播報也是英文（引用的可疑句子保留中文原文）。
-- **資訊分頁**：「判斷方式」（每條規則、權重與來源，由程式碼直接產生）、「實驗成果」（準確率怎麼算、消融實驗、混淆矩陣、即時旁聽秒數、限制）、「參考文獻」（論文與官方來源）。
-- **測試模式**：打開開關後，各輸入頁出現一鍵模擬樣本（合成通話、語音訊息、簡訊與 Email 截圖），結果自動和標準答案 `samples/manifest.csv` 比對；也能用自己的截圖計分（放在 `samples/user/`，不進版控）。
+- **資訊分頁**：「判斷方式」（每條規則、權重與來源，由程式碼直接產生）、「實驗成果」（每個數字的算法、消融實驗、混淆矩陣、即時旁聽秒數、錯誤分析、限制）、「參考文獻」（論文與官方來源）。每個測試樣本旁都有 ⓘ 可以看圖或聽音檔。
+- **測試模式**：打開開關後，各輸入頁出現一鍵模擬樣本（合成通話、語音訊息、簡訊與 Email 截圖），結果自動和標準答案 [`samples/manifest.csv`](samples/manifest.csv) 比對。
 
 ## 3. 運作方式
 
 ### 系統架構
 
-![系統架構](images/architecture.png)
+![系統架構圖](images/architecture.png)
 
-瀏覽器把即時音訊（16 kHz PCM，經 WebSocket）、音檔或圖片送到 FastAPI 伺服器。語音由 Gemini 3.5 轉文字（本機 Whisper 為備援），截圖由 Gemini 3.5 Flash 讀取。文字接著經過三層：**L1** 依 [165 打詐儀錶板](https://165dashboard.tw/fraud-method) 25 類官方手法寫成的規則與網址檢查；**L2** 以 BM25 比對 288 句官方話術；**L3** Gemini 3.5 Flash-Lite 同時看原文、L1 發現與 L2 比對結果，輸出 JSON。最後融合分數（0.4 × 規則 + 0.6 × LLM），規則強烈命中時不會顯示綠燈；即時模式中燈號只升不降。
+瀏覽器把即時音訊（16 kHz PCM，經 WebSocket）、音檔或圖片送到 FastAPI 伺服器。語音由 Gemini 3.5 轉成文字（本機 Whisper 為備援）；截圖由 Gemini 3.5 Flash 一次讀完。文字接著經過三層：
+
+1. **L1 規則**：依 [165 打詐儀錶板](https://165dashboard.tw/fraud-method) 25 類官方手法寫成的規則、9 種警訊（催促、保密、付款、驗證碼、「要你確認信用卡或登入」…）與 8 條網址規則。
+2. **L2 官方話術**：用 BM25 比對 288 句官方詐騙話術。
+3. **L3 LLM**：Gemini 3.5 Flash-Lite 同時看原文、L1 發現與 L2 比對結果，回傳 JSON。
+
+融合時分數為 0.4 × 規則 + 0.6 × LLM。有強烈規則證據（壞網址、規則 ≥ 75，或「已知手法＋任一警訊」）時，一定不會顯示綠燈，且改用規則的提醒來播報。即時旁聽時，燈號在通話中只升不降。
 
 ### 使用技術
 
-| | 內容 |
+| | 我用了什麼 |
 |---|---|
-| 語言 | Python 3.12（uv）、HTML / CSS / JavaScript（不需建置） |
-| 語音模型與 API | Gemini 3.5 Flash-Lite、Gemini 3.5 Transcribe（依序嘗試的語音轉文字）、mlx-whisper `whisper-large-v3-turbo`（本機備援）、edge-tts `zh-TW-HsiaoChenNeural`（語音播報） |
-| LLM／RAG | Gemini 3.5 Flash-Lite 判斷（JSON schema、temperature 0），Gemini 3.5 Flash 讀截圖；L2 為自寫的 BM25 檢索 |
-| 介面 | FastAPI 提供的單頁網頁；AudioWorklet 擷取麥克風；即時模式用 WebSocket |
-| 其他 | FastAPI、uvicorn、google-genai、OpenCC、PyAV、NumPy、Pillow、SQLite（付費結果快取）、pytest |
-| 執行環境 | 筆電（Apple M1，8 GB 記憶體）；Gemini 在雲端 |
+| 程式語言 | Python 3.12（uv）、HTML／CSS／JavaScript ES modules（不需建置） |
+| 語音模型與 API | Gemini 3.5 Flash-Lite、Gemini 3.5 Transcribe（語音轉文字，依序嘗試）、mlx-whisper `whisper-large-v3-turbo`（本機備援）、edge-tts（語音播報、合成測試聲音） |
+| LLM、Agent 或 RAG | Gemini 3.5 Flash-Lite 當判斷模型（JSON schema、temperature 0），Gemini 3.5 Flash 讀截圖；L2 是自己寫的 BM25 檢索，比對 165 官方話術 |
+| 使用者介面 | FastAPI 提供的網頁，含分頁、中英切換與測試模式；AudioWorklet 收音；WebSocket 即時旁聽 |
+| 其他套件與工具 | FastAPI、uvicorn、google-genai、OpenCC（轉繁體）、PyAV、NumPy、Pillow、SQLite（付費結果快取）、pytest |
+| 執行環境 | 我的筆電（Apple M1、8 GB RAM）；Gemini 在雲端 |
 
 ### 最困難的地方
 
-即時旁聽必須在幾秒內回應，但 8 GB 筆電上本機 Whisper 每 4 秒語音要 7–10 秒，警告來得太晚。改用 Gemini 轉文字後每段約 1.5 秒，但長通話又碰到轉錄模型每分鐘 10 次的配額，所以伺服器改為依序嘗試多個模型、最後退回本機 Whisper，單段失敗也不中斷通話。音訊在自然停頓處切段（2–6 秒），每新增兩句或規則升級才呼叫 LLM，燈號只升不降，避免詐騙者一句客氣話又把燈變回綠色。
+即時旁聽要在幾秒內回應，但在 8 GB 筆電上，本機 Whisper 每 4 秒語音要 7–10 秒才轉完，警告來得太晚。我把即時轉文字改用 Gemini（每段約 1.5 秒）。接著長通話會撞到 transcribe 模型每分鐘 10 次的上限，所以伺服器改成依序嘗試多個模型、最後才用本機 Whisper，任何一段失敗都不會中斷通話。音訊在自然停頓處切段（2–6 秒），每 2 句新句子或規則分數上升時才問 LLM，燈號只升不降，詐騙者講一句平靜的話也不會變回綠燈。
+
+第二個難題來自**真實**訊息：一封假「中油電子發票中獎」信寫得像官方公文，沒要密碼也沒有明顯連結，LLM 判為安全。我新增「要你確認綁定信用卡／登入查詢」警訊（財政部表示電子發票平台不會要求輸入信用卡資訊，[S12](https://www.ctee.com.tw/news/20250826700859-430104)），並讓「已知手法＋警訊」不能被 LLM 降成綠燈。決定前比較了四種做法在所有資料集的結果，選了不會增加誤報的那一種（見成果）。
 
 ## 4. 成果
 
-完整數據見 [eval/RESULTS.md](eval/RESULTS.md)（由 `eval/run_eval.py` 產生）。測試集為自行撰寫的 44 則訊息（詐騙 26、正常 18，含銀行驗證碼簡訊、165 宣導等困難案例），未抄錄官方話術。黃燈或紅燈算「警示」。
+以下每個數字都由程式產生，網站「實驗成果」頁有算式。逐則結果見 [eval/RESULTS.md](eval/RESULTS.md)。「判為詐騙」指黃燈或紅燈，因為兩者都會叫使用者先別付錢、打 165 確認。
 
-| 設定（44 則文字） | 準確率 | 召回率 | 誤報 | F1 |
+**主要測試集：我自己寫的 44 則訊息**（詐騙 26、正常 18，含故意難判的正常訊息，例如真的銀行驗證碼簡訊、165 宣導、家人當面借錢）。沒有任何一則抄自官方話術。
+
+| 設定（44 則） | 準確率 | 召回率 | 誤報 | F1 |
 |---|---|---|---|---|
-| 只用 L1 規則 | 80% | 77% | 3 / 18 | 0.82 |
-| 只用 L3 LLM | 95% | 100% | 2 / 18 | 0.96 |
-| **L1 + L2 + L3（本系統）** | **98%** | **100%** | **1 / 18** | **0.98** |
+| 只用 L1 規則 | 80% | 77% | 3／18 | 0.82 |
+| 只用 L3 LLM | 95% | 100% | 2／18 | 0.96 |
+| **L1 + L2 + L3（本系統）** | **98%** | **100%** | **1／18** | **0.98** |
 
-- **做得好的**：26 則詐騙全部警示，三層合併把誤報從 3 則降到 1 則。截圖路徑 10 則對 9 則，被對話泡泡切斷的網址也能接回。即時模式中，49 秒的合成語音「戶政 → 警察 → 檢察官」詐騙通話，在瀏覽器中三次錄製實測都在**通話 24.1–27.5 秒亮紅燈**（24.1、24.2、27.5 秒）；觸發句都是「我幫您轉接警察局處理」（18.2–23.7 秒），也就是該句講完後 0.4–3.8 秒就警告，遠早於第 44 秒要求轉存款。兒子打來的正常電話全程綠燈。
-- **還做不好的**：唯一誤報是財政部退稅通知——退稅本來就是常見詐騙題材，規則與 LLM 都判紅燈。語音轉文字仍有錯字（如「偵查」→「偵察」），常見的已正規化，少見的仍會漏。所有測試通話都是合成語音，不是有線路雜訊的真實電話。
-- **速度**：每段轉文字約 1.5 秒＋LLM 約 1.2 秒，句子結束後 3–4 秒更新燈號；截圖約 2–3 秒；文字約 1.5 秒。
-- **費用**：整個評估與測試只用了數元新臺幣的 Gemini 額度；付費結果皆有快取，重跑免費。
-- **下一步**：以取得同意的真實通話錄音測試、讀取來電號碼與黑名單、真的送出 LINE 通知家人、加入臺語語音模型。
+**其他資料集**
+
+| 資料集 | 內容 | 結果 |
+|---|---|---|
+| 截圖 | 從測試集挑 10 則畫成簡訊截圖，走讀圖流程 | 10 則對 9 則 |
+| 模擬樣本（[`samples/`](samples/)） | 4 通話、6 語音、4 簡訊、2 封兩頁 Email（合成語音／程式繪圖） | 16／16 |
+| **開發者真實資料** | 我本人實際收到的 10 則訊息（簡訊、iMessage、LINE、Email；22 張截圖，詐騙 7、正常 3）。其中朋友的姓名與電話已塗黑，圖片只留在我的電腦，只公開判斷結果 [`eval/real_results.json`](eval/real_results.json) | 準確率 90%、詐騙 7／7 全抓到、誤報 1／3 |
+| 即時旁聽 | 49 秒合成「假戶政 → 假警察 → 假檢察官」通話，瀏覽器實測 3 次 | 在 **24.1、24.2、27.5 秒**亮紅燈；兒子的正常來電全程綠燈 |
+
+- **做得好的地方**：每個資料集的詐騙都抓到了。三層合併讓主要測試集的誤報從 3 則降到 1 則。即時旁聽的觸發句都是「我幫您轉接警察局處理」（18.2–23.7 秒），警告在該句講完後 0.4–3.8 秒出現，遠早於要求轉帳（44 秒）。兩頁的 Email 能正確合併成一則判斷。
+- **還做不好的地方與原因**：
+  - 真實資料在「召回優先」調整**前是 80%**；調整是看過那題錯誤之後才做的，所以 90% 已不是「沒看過的資料」上的成績。另外兩組沒參與調整的資料（44 則、16 樣本）成績完全不變。更激進的「只要有已知手法就至少黃燈」會多 3 則誤報，所以沒採用。
+  - 誤報：一則看起來很真的財政部退稅通知（主要測試集），以及一則真的政府 111 驗證碼簡訊（真實資料）。系統不把寄件者短碼當作可信依據，因為短碼可能被冒用。
+  - 語音轉文字仍會聽錯少數字（例如偵查 → 偵察）。測試通話都是合成語音，沒有真實電話雜訊。資料量小：44 則的準確率 95% 信賴區間約 85–99.6%。
+- **速度**：每段語音轉文字約 1.5 秒＋LLM 約 1.2 秒，句子講完後 3–4 秒更新燈號。截圖約 2–3 秒，文字約 1.5 秒。
+- **費用**：到目前為止所有評估與測試只用了幾塊台幣的 Gemini 額度。付費結果都有快取，重跑不再花錢。
+- **之後想加的**：收集更多（經同意的）真實訊息與通話做公平測試、檢查 Email 寄件者的真實網域、真的能傳 LINE 給家人的按鈕、台語語音模型。
 
 ## 5. 執行方式
 
-1. 安裝套件：`pip install -r requirements.txt`（或 `uv sync`；Apple Silicon Mac 可加 `--extra local-asr` 啟用離線 Whisper 備援）。
-2. 複製 `.env.example` 為 `.env`，填入自己的 `GEMINI_API_KEY`。**絕對不要上傳 `.env`。**
-3. 執行：`uvicorn app.main:app --port 8000`，開啟 <http://127.0.0.1:8000>。
+1. 安裝套件：`uv sync`（或 `pip install -r requirements.txt`；Apple Silicon Mac 可加 `--extra local-asr` 取得離線 Whisper 備援）。
+2. 複製 `.env.example` 為 `.env`，填入自己的 `GEMINI_API_KEY`。**不要上傳 `.env`。**
+3. 執行：`uv run uvicorn app.main:app --port 8000`，開啟 <http://127.0.0.1:8000>。
 
-麥克風需要 `localhost`／`127.0.0.1` 或 HTTPS；已在 Chrome 測試。其他指令：`pytest`（24 個單元測試，不需金鑰）、`python eval/run_eval.py`（評估）、`python eval/make_samples.py` 與 `python eval/run_samples.py`（產生並計分測試模式樣本，16/16 判對；加 `--user` 計分你在 `samples/user/` 的截圖，見該資料夾 README；**真實資料**：開發者本人實際收到的 10 則訊息（簡訊、iMessage、LINE、Email 共 22 張截圖，姓名已塗黑、不進 repo）準確率 90%、召回 7/7、誤報 1/3（看過唯一漏判後做「召回優先」調整前為 80%；另兩組資料成績不變），`eval/real_results.json` 只公開判斷結果，兩題錯誤在實驗成果頁說明）、`python eval/make_call_audio.py` 與 `python eval/live_replay.py data/calls/*.wav`（產生合成通話並模擬即時旁聽）。
+麥克風需要 `localhost`／`127.0.0.1` 或 HTTPS；已在 Chrome 測試。打開右上角的**測試模式**，不用真的接電話也能試。其他指令：
+
+- `uv run pytest`：27 個單元測試（規則、檢索、融合與網站規則表），不需金鑰。
+- `uv run python eval/run_eval.py`：主要評估（44 則文字＋10 張截圖）。
+- `uv run python eval/make_samples.py`，再 `uv run python eval/run_samples.py`：產生並計分測試模式樣本。
+- `uv run python eval/run_samples.py --user`：計分你自己的截圖。每則訊息在 `samples/user/` 底下開一個資料夾，名稱結尾 `…_scam` 或 `…_legit`，圖片命名 `1.png`、`2.png`…（[說明](samples/user/README.md)）。這個資料夾不會進版控。
+- `uv run python eval/make_call_audio.py`，再 `uv run python eval/live_replay.py data/calls/*.wav`：產生合成通話並模擬即時旁聽。
+- `uv run python eval/capture_screens.py`：重拍上面的截圖（需要 Chrome 與執行中的 app）。
 
 ## 6. 使用的 AI 工具
 
-Claude Code（Claude Opus）協助規劃、撰寫與測試程式、撰寫測試集與 README 草稿；結果與來源由我本人檢查。
+Claude Code（Claude Opus）協助規劃專案、撰寫與測試程式、撰寫評估資料與合成樣本，並起草這份 README。結果、真實訊息的標註與資料來源由我本人檢查。
 
 ## 7. 參考資料與來源
 
-- **主要資料來源**：內政部警政署 [165 打詐儀錶板「詐騙手法」](https://165dashboard.tw/fraud-method)：25 類手法、288 句官方話術，2026-12-26 擷取存於 `app/knowledge/165_fraud_methods.json`。所有來源與規則對應見 [docs/SOURCES.md](docs/SOURCES.md)。
-- **官方新聞稿**：[S1 刑事局 114 年上半年假檢警詐騙分析](https://www.moi.gov.tw/News_Content.aspx?n=4&s=330876)、[S2 假冒戶政、檢警一條龍詐騙](https://www.moi.gov.tw/News_Content.aspx?n=4&s=339591)、[S4 中央社：11 月簡訊詐騙月增逾 3 倍](https://www.cna.com.tw/news/asoc/202612230170.aspx)、[S5 內政部：小心假 165](https://www.moi.gov.tw/News_Content.aspx?n=2&s=323333)。
-- **論文**：[Combating Phone Scams with LLM-based Detection (arXiv:2409.11643)](https://arxiv.org/abs/2409.11643)、[LLM-based Real-time Detection of Phone Scams (arXiv:2502.03964)](https://arxiv.org/abs/2502.03964)、[Whisper (arXiv:2212.04356)](https://arxiv.org/abs/2212.04356)、[RAG（NeurIPS 2020，arXiv:2005.11401）](https://arxiv.org/abs/2005.11401)、Robertson & Zaragoza [BM25 and Beyond（2009）](https://doi.org/10.1561/1500000019)、[多模態 LLM 偵測釣魚網頁（eCrime 2024，arXiv:2408.05941）](https://arxiv.org/abs/2408.05941)。網站「參考文獻」頁說明每篇怎麼用。
-- **文件**：[Gemini API](https://ai.google.dev/gemini-api/docs)、[FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/)、[AudioWorklet (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)。
-- **模型與服務**：Google Gemini 3.5 Flash／Flash-Lite／Transcribe、OpenAI Whisper large-v3-turbo（mlx-community 的 MLX 版）、Microsoft Edge TTS（經 [edge-tts](https://github.com/rany2/edge-tts)）。
-- **資料**：所有測試訊息、通話與截圖皆為本專案虛構，未使用任何真人資料。
-- **聲音**：只使用合成語音（Microsoft Edge TTS：`zh-TW-HsiaoChenNeural`、`zh-TW-HsiaoYuNeural`、`zh-TW-YunJheNeural`、`en-US-AvaNeural`），用於語音播報、測試通話與 `samples/` 的語音訊息樣本。
-- **圖片與圖示**：本系統截圖；圖示為自繪 inline SVG；視覺風格沿用我先前的網站專案。
-- **他人程式碼**：無直接複製；使用的函式庫列於 `requirements.txt`。
+- **主要資料來源**：內政部警政署 [165 打詐儀錶板「詐騙手法」](https://165dashboard.tw/fraud-method)：25 類詐騙手法與 288 句官方詐騙話術，2026-12-26 擷取至 `app/knowledge/165_fraud_methods.json`。所有來源與它們在規則中的用途：[docs/SOURCES.md](docs/SOURCES.md) 與網站「判斷方式」頁。
+- **官方新聞稿**：[警政署：114 年上半年假檢警詐騙分析（S1）](https://www.moi.gov.tw/News_Content.aspx?n=4&s=330876)；[警政署：假戶政、檢警一條龍詐騙（S2）](https://www.moi.gov.tw/News_Content.aspx?n=4&s=339591)；[中央社：11 月簡訊詐騙月增逾 3 倍（S4）](https://www.cna.com.tw/news/asoc/202612230170.aspx)；[內政部：假 165 來電（S5）](https://www.moi.gov.tw/News_Content.aspx?n=2&s=323333)；[工商時報轉述財政部：假發票中獎信，平台不會要求輸入信用卡資訊（S12）](https://www.ctee.com.tw/news/20250826700859-430104)。
+- **論文**：[Combating Phone Scams with LLM-based Detection（arXiv:2409.11643）](https://arxiv.org/abs/2409.11643)、[LLM-based Real-time Detection of Phone Scams（arXiv:2502.03964）](https://arxiv.org/abs/2502.03964)、[Whisper（arXiv:2212.04356）](https://arxiv.org/abs/2212.04356)、[RAG（NeurIPS 2020，arXiv:2005.11401）](https://arxiv.org/abs/2005.11401)、Robertson & Zaragoza [BM25 and Beyond（2009）](https://doi.org/10.1561/1500000019)、[多模態 LLM 偵測釣魚網頁（eCrime 2024，arXiv:2408.05941）](https://arxiv.org/abs/2408.05941)。網站「參考文獻」頁說明每篇怎麼用。
+- **技術文件**：[Gemini API](https://ai.google.dev/gemini-api/docs)、[FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/)、[AudioWorklet（MDN）](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)。
+- **模型與服務**：Google Gemini 3.5 Flash／Flash-Lite／Transcribe、OpenAI Whisper large-v3-turbo（mlx-community 的 MLX 版本）、Microsoft Edge TTS（透過 [edge-tts](https://github.com/rany2/edge-tts)）。
+- **資料**：44 則測試訊息、測試通話與 `samples/` 裡的所有樣本都是我為本專案虛構的。真實資料是我本人收到的訊息，不放進 repo；送 Gemini 判斷前已塗黑第三人的姓名與電話，只公開判斷結果。
+- **聲音**：只使用合成語音（Microsoft Edge TTS：`zh-TW-HsiaoChenNeural`、`zh-TW-HsiaoYuNeural`、`zh-TW-YunJheNeural`、`en-US-AvaNeural`），用於語音播報、測試通話與語音訊息樣本。
+- **圖片與圖示**：自己 app 的截圖；圖示為自己繪製的 inline SVG。
+- **他人程式碼**：沒有複製；使用的套件列在 `requirements.txt`。

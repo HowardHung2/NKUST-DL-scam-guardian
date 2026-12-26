@@ -6,6 +6,7 @@ microphone. Run: uv run python eval/capture_screens.py  -> images/*.png
 """
 
 import asyncio
+import sys
 import base64
 import json
 import shutil
@@ -100,52 +101,91 @@ async def main():
             t = Tab(ws)
             await t.call("Page.enable")
 
-            # 1. home, desktop and phone
-            await t.size(1280, 860)
-            await t.open()
-            await t.shot("01-home-desktop.png")
-            await t.size(390, 844, mobile=True)
-            await t.open()
-            await t.js("window.scrollTo(0, 330)")
-            await t.shot("02-home-mobile.png")
+            await t.js("localStorage.setItem('lang','zh'); localStorage.setItem('testMode','0')")
+            if not ({"--english", "--pages"} & set(sys.argv)):  # --pages: info pages + test mode + English only
+                # 1. home, desktop and phone
+                await t.size(1280, 860)
+                await t.open()
+                await t.shot("01-home-desktop.png")
+                await t.size(390, 844, mobile=True)
+                await t.open()
+                await t.js("window.scrollTo(0, 330)")
+                await t.shot("02-home-mobile.png")
 
-            # 2. screenshot input -> red result (answers are cached)
+                # 2. screenshot input -> red result (answers are cached)
+                await t.size(1280, 1000)
+                await t.open()
+                img = base64.b64encode((ROOT / "data/samples/sms_scam_parcel.png").read_bytes()).decode()
+                await t.js(f"""(async () => {{
+                  const b = await (await fetch('data:image/png;base64,{img}')).blob();
+                  const f = new File([b], 'sms.png', {{type: 'image/png'}});
+                  const dt = new DataTransfer(); dt.items.add(f);
+                  document.getElementById('goImage').click();
+                  const inp = document.getElementById('imageFile'); inp.files = dt.files;
+                  inp.dispatchEvent(new Event('change'));
+                  document.getElementById('imgGo').click();
+                }})()""")
+                await t.wait_for("!document.getElementById('result').hidden")
+                await t.shot("03-result-screenshot-red.png")
+
+                # 3. pasted family text -> green
+                await t.open()
+                await t.js("""document.querySelector('details.paste').open = true;
+                  document.getElementById('pasteText').value = '媽，我明天早上去載你看醫生，八點半到你家樓下，健保卡記得帶，我們看完再去吃早餐。';
+                  document.getElementById('pasteGo').click();""")
+                await t.wait_for("!document.getElementById('result').hidden")
+                await t.shot("04-result-text-green.png")
+
+                # 4. live call listening with the synthetic scam call
+                await t.size(1280, 1000)
+                await t.open()
+                await t.js("document.getElementById('goLive').click()")
+                await t.wait_for("!document.getElementById('alertFlash').hidden", timeout=120)
+                await t.shot("05-live-alert.png")
+                await t.js("document.getElementById('alertFlash').click()")
+                await asyncio.sleep(9)
+                await t.js("window.scrollTo(0, 0)")
+                await t.shot("06-live-red.png")
+                await t.js("document.getElementById('liveStop').click()")
+                await t.wait_for("!document.getElementById('result').hidden")
+                await t.js("document.getElementById('whyBox').open = true")
+                await t.shot("07-live-summary.png", full=True)
+
+            if "--english" not in sys.argv:
+                # 5. information pages
+                await t.size(1280, 1000)
+                await t.open()
+                await t.js("location.hash = '#/method'")
+                await t.wait_for("document.querySelectorAll('#methodBody table').length > 2")
+                await t.js("document.querySelector('#m-l1 table')?.scrollIntoView(); window.scrollBy(0, -260)")
+                await t.shot("08-method-rules.png")
+                await t.js("location.hash = '#/results'")
+                await t.wait_for("document.querySelectorAll('#resultsBody table').length > 2")
+                await t.js("window.scrollTo(0, 0)")
+                await t.shot("09-results.png")
+                await t.js("document.getElementById('r-abl')?.scrollIntoView()")
+                await t.shot("10-results-ablation.png")
+                await t.js("document.getElementById('r-live').scrollIntoView(); document.querySelector('[data-preview=\"live-call_scam_prosecutor\"]').click()")
+                await t.shot("11-sample-preview.png")
+
+                # 6. test mode: one-click samples, answer check (voice page has no personal data)
+                await t.js("localStorage.setItem('testMode','1')")
+                await t.open()
+                await t.js("document.getElementById('goVoice').click()")
+                await t.wait_for("document.querySelectorAll('#voiceTest .sample').length > 0")
+                await t.shot("12-test-mode.png")
+
+            # 7. English version: two-page e-mail sample, answer check
             await t.size(1280, 1000)
             await t.open()
-            img = base64.b64encode((ROOT / "data/samples/sms_scam_parcel.png").read_bytes()).decode()
-            await t.js(f"""(async () => {{
-              const b = await (await fetch('data:image/png;base64,{img}')).blob();
-              const f = new File([b], 'sms.png', {{type: 'image/png'}});
-              const dt = new DataTransfer(); dt.items.add(f);
-              document.getElementById('goImage').click();
-              const inp = document.getElementById('imageFile'); inp.files = dt.files;
-              inp.dispatchEvent(new Event('change'));
-            }})()""")
-            await t.wait_for("!document.getElementById('result').hidden")
-            await t.shot("03-result-screenshot-red.png")
-
-            # 3. pasted family text -> green
+            await t.js("localStorage.setItem('lang','en'); localStorage.setItem('testMode','1')")
             await t.open()
-            await t.js("""document.querySelector('details.paste').open = true;
-              document.getElementById('pasteText').value = '媽，我明天早上去載你看醫生，八點半到你家樓下，健保卡記得帶，我們看完再去吃早餐。';
-              document.getElementById('pasteGo').click();""")
+            await t.js("document.getElementById('goImage').click()")
+            await t.wait_for("!!document.querySelector('#imageTest .sample[data-id=email_scam_bank]')")
+            await t.js("document.querySelector('#imageTest .sample[data-id=email_scam_bank]').click()")
             await t.wait_for("!document.getElementById('result').hidden")
-            await t.shot("04-result-text-green.png")
-
-            # 4. live call listening with the synthetic scam call
-            await t.size(1280, 1000)
-            await t.open()
-            await t.js("document.getElementById('goLive').click()")
-            await t.wait_for("!document.getElementById('alertFlash').hidden", timeout=120)
-            await t.shot("05-live-alert.png")
-            await t.js("document.getElementById('alertFlash').click()")
-            await asyncio.sleep(9)
-            await t.js("window.scrollTo(0, 0)")
-            await t.shot("06-live-red.png")
-            await t.js("document.getElementById('liveStop').click()")
-            await t.wait_for("!document.getElementById('result').hidden")
-            await t.js("document.getElementById('whyBox').open = true")
-            await t.shot("07-live-summary.png", full=True)
+            await t.shot("13-english-email-red.png")
+            await t.js("localStorage.setItem('lang','zh'); localStorage.setItem('testMode','0')")
     finally:
         chrome.terminate()
         tmp_call.unlink(missing_ok=True)
