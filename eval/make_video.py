@@ -10,8 +10,8 @@ a synthetic two-screenshot e-mail run through the app, one real message the
 developer received (other people's addresses blurred), the architecture and the
 results.
 
-Optional: put your own voice for the first sentence ("Hi, I'm Bing-Rong, and this
-is Scam Guardian.") in data/video/raw/intro_me.(m4a|mp3|wav|mov) and run again.
+The first sentence uses the developer's own voice from data/video/raw/開場聲音.m4a
+(synthetic voice if the file is missing).
 
 Needs: the app on 127.0.0.1:8000 (the screenshot answer is cached), Google Chrome.
 Run:  uv run python eval/make_video.py [--reuse]
@@ -47,6 +47,7 @@ OUT = ROOT / "data" / "video"
 RAW = OUT / "raw"
 TTS_DIR = OUT / "tts3"
 SCAM, NORMAL = RAW / "詐騙版.mov", RAW / "正常通話.mov"
+INTRO = RAW / "開場聲音.m4a"          # the developer's own voice for the first sentence
 W, H, FPS, SR = 1920, 1080, 24, 48000
 CROP = (112, 76, 2992, 1696)          # the browser window inside the screen recording (16:9)
 VOICE = "en-US-AvaNeural"
@@ -114,6 +115,17 @@ def level(x, target=0.09, floor=0.006):
     g = np.convolve(g, np.ones(6) / 6, "same")
     gain = np.concatenate([np.repeat(g, win), np.full(len(x) - n * win, g[-1])])
     return (x * gain).astype(np.float32)
+
+
+def trim(x, thr=0.02, keep=0.12):
+    """Cut the silence before and after a recorded line."""
+    win = int(0.02 * SR)
+    r = np.array([np.sqrt(np.mean(x[i:i + win] ** 2)) for i in range(0, len(x) - win, win)])
+    on = np.where(r > thr * r.max() / 0.3)[0] if r.max() > 0 else []
+    if len(on) == 0:
+        return x
+    a, b = max(0, on[0] * win - int(keep * SR)), min(len(x), (on[-1] + 1) * win + int(keep * SR))
+    return x[a:b]
 
 
 def norm(x, target=0.1):
@@ -307,7 +319,8 @@ def intro_card(alert_img):
     d.rounded_rectangle([150, 530, 270, 544], radius=7, fill=(142, 207, 226))
     text_block(d, 150, 590, ["Listens to a suspicious call with older adults,",
                              "and warns before the money moves."], size=40)
-    d.text((150, 760), "Hi, I'm Bing-Rong 洪秉榮", font=font(44, cjk=True), fill=ACCENT)
+    d.text((150, 760), "F115118103", font=font(36, True), fill=(110, 118, 122))
+    d.text((150, 810), "Bing-Rong, Hung  洪秉榮", font=font(48, cjk=True), fill=ACCENT)
     paste_shadow(im, alert_img.resize((760, 428), Image.LANCZOS), (1040, 330))
     return im
 
@@ -523,9 +536,9 @@ def build(app_shots: dict):
     def cut(x, a, b):
         return x[int(a * SR):int(b * SR)].copy()
 
-    mine = next(iter(sorted(RAW.glob("intro_me.*"))), None)
-    own = {0: norm(decode(mine))} if mine else None
-    n1 = narration("n1", ["Hi, I'm Bing-Rong, and this is Scam Guardian.",
+    mine = INTRO if INTRO.exists() else None
+    own = {0: norm(trim(decode(mine)))} if mine else None
+    n1 = narration("n1", ["Hello, I'm Bing-Rong. This is Scam Guardian." if mine else "Hi, I'm Bing-Rong, and this is Scam Guardian.",
                           "Scam calls follow fixed scripts, but older people often face them alone.",
                           "This app listens with them, and answers with one light."], own=own)
     n2 = narration("n2", ["A real call on speakerphone, acted by two of us. Watch the light."])
@@ -677,18 +690,91 @@ def render(segs, path: Path) -> float:
 
 
 def thumbnail(alert_img: Image.Image, path: Path):
-    im = alert_img.copy()
+    """English YouTube cover: a question hook, an illustrated phone call with the app's
+    English alert text, a glowing red light and the measured 0:29."""
+    im = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(im, "RGBA")
-    d.rectangle([0, 0, W, H], fill=(0, 0, 0, 80))
-    d.rounded_rectangle([90, 660, 1560, 990], radius=30, fill=(23, 74, 94, 240))
-    d.text((140, 690), "Scam Guardian", font=font(120, True), fill="white")
-    d.text((140, 850), "Red at 0:29 of a real call, before any money was asked", font=font(50, True), fill=(255, 220, 150))
+    d.polygon([(1080, 0), (W, 0), (W, H), (820, H)], fill=INK)
+    # phone
+    px, py, pw, ph = 1060, 150, 470, 900
+    sh = Image.new("RGBA", (W, H))
+    ImageDraw.Draw(sh).rounded_rectangle([px + 20, py + 30, px + pw + 20, py + ph + 30], radius=70, fill=(0, 0, 0, 120))
+    sh = sh.filter(ImageFilter.GaussianBlur(28))
+    im.paste(sh, (0, 0), sh)
+    d = ImageDraw.Draw(im, "RGBA")
+    d.rounded_rectangle([px, py, px + pw, py + ph], radius=70, fill=(20, 24, 28))
+    sx, sy, sw, shh = px + 22, py + 22, pw - 44, ph - 44
+    d.rounded_rectangle([sx, sy, sx + sw, sy + shh], radius=52, fill=(250, 246, 240))
+    d.rounded_rectangle([px + pw / 2 - 70, sy + 16, px + pw / 2 + 70, sy + 50], radius=17, fill=(20, 24, 28))
+    cx = sx + sw / 2
+    d.text((cx, sy + 100), "Unknown caller", font=font(30, True), fill=(110, 118, 122), anchor="mm")
+    d.ellipse([cx - 62, sy + 135, cx + 62, sy + 259], fill=(214, 225, 230))
+    d.ellipse([cx - 24, sy + 160, cx + 24, sy + 208], fill=(150, 165, 172))
+    d.pieslice([cx - 46, sy + 205, cx + 46, sy + 297], 180, 360, fill=(150, 165, 172))
+    d.text((cx, sy + 300), "\"Officer Chen\"", font=font(40, True), fill=INK, anchor="mm")
+    d.text((cx, sy + 348), "on speaker  ·  0:29", font=font(30), fill=(110, 118, 122), anchor="mm")
+    # the app's alert (English wording from static/i18n.js)
+    ay = sy + 400
+    d.rounded_rectangle([sx + 24, ay, sx + sw - 24, ay + 300], radius=30, fill=RED)
+    tx = cx
+    d.polygon([(tx, ay + 34), (tx - 34, ay + 94), (tx + 34, ay + 94)], fill="white")
+    d.rectangle([tx - 4, ay + 52, tx + 4, ay + 78], fill=RED)
+    d.rectangle([tx - 4, ay + 83, tx + 4, ay + 89], fill=RED)
+    d.text((tx, ay + 140), "Very likely a scam!", font=font(37, True), fill="white", anchor="mm")
+    d.text((tx, ay + 200), "Hang up first,", font=font(32), fill=(255, 230, 225), anchor="mm")
+    d.text((tx, ay + 242), "then call 165 to check", font=font(32), fill=(255, 230, 225), anchor="mm")
+    # call buttons
+    d.ellipse([cx - 160, sy + shh - 150, cx - 50, sy + shh - 40], fill=RED)
+    d.rounded_rectangle([cx - 135, sy + shh - 103, cx - 75, sy + shh - 87], radius=8, fill="white")
+    d.ellipse([cx + 50, sy + shh - 150, cx + 160, sy + shh - 40], fill=(200, 205, 208))
+    # the scammer's line
+    bx, by = 880, 70
+    d.rounded_rectangle([bx, by, bx + 560, by + 120], radius=40, fill="white")
+    d.polygon([(bx + 380, by + 118), (bx + 460, by + 118), (bx + 470, by + 180)], fill="white")
+    d.text((bx + 40, by + 30), "\"Don't hang up!\"", font=font(56, True), fill=RED)
+    # glowing traffic light, red on
+    lx, ly = 1680, 330
+    glow = Image.new("RGBA", (W, H))
+    ImageDraw.Draw(glow).ellipse([lx - 50, ly - 30, lx + 220, ly + 240], fill=RED + (210,))
+    glow = glow.filter(ImageFilter.GaussianBlur(50))
+    im.paste(glow, (0, 0), glow)
+    d = ImageDraw.Draw(im, "RGBA")
+    lamp(d, lx, ly - 30, "red", 0.9)
+    # "0:29 RED" sticker
+    st = Image.new("RGBA", (300, 300))
+    sd = ImageDraw.Draw(st)
+    sd.ellipse([10, 10, 290, 290], fill="white")
+    sd.ellipse([24, 24, 276, 276], fill=YELLOW)
+    sd.text((150, 112), "0:29", font=font(84, True), fill=(40, 25, 0), anchor="mm")
+    sd.text((150, 190), "RED", font=font(46, True), fill=RED, anchor="mm")
+    st = st.rotate(12, resample=Image.BICUBIC)
+    im.paste(st, (1580, 730), st)
+    d = ImageDraw.Draw(im, "RGBA")
+    # left: the hook
+    d.rounded_rectangle([90, 90, 520, 150], radius=30, fill=RED)
+    d.ellipse([112, 108, 136, 132], fill="white")
+    d.text((152, 101), "REAL CALL · LIVE", font=font(34, True), fill="white")
+    d.text((90, 200), "Can AI catch", font=font(112, True), fill=INK)
+    d.text((90, 330), "a scam call", font=font(112, True), fill=INK)
+    d.text((90, 460), "in", font=font(112, True), fill=INK)
+    d.rounded_rectangle([225, 462, 640, 600], radius=26, fill=YELLOW)
+    d.text((250, 466), "29 s ?", font=font(118, True), fill=(40, 25, 0))
+    d.text((92, 650), "Red light before any money was asked.", font=font(40, True), fill=(90, 98, 102))
+    d.rounded_rectangle([90, 760, 870, 900], radius=30, fill="white", outline=(225, 218, 208), width=3)
+    d.text((130, 778), "Scam Guardian", font=font(56, True), fill=INK)
+    d.text((132, 848), "AI helper for older adults · Deep Learning project", font=font(30, True), fill=ACCENT)
+    d.ellipse([90, 940, 160, 1010], fill=INK)
+    d.polygon([(116, 955), (116, 995), (148, 975)], fill="white")
+    d.text((180, 952), "Watch the light change", font=font(40, True), fill=INK)
     im.resize((1280, 720), Image.LANCZOS).save(path)
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     cache_file = OUT / "app_shots3.pkl"
+    if "--thumb" in sys.argv:  # only redraw the cover
+        thumbnail(unjpeg(grab_frames(SCAM, [round(RED_AT + 1.2, 3)])[round(RED_AT + 1.2, 3)]), OUT / "thumbnail.png")
+        return
     if "--reuse" in sys.argv and cache_file.exists():
         app_shots = pickle.loads(cache_file.read_bytes())
     else:
