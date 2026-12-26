@@ -7,21 +7,22 @@ from dataclasses import asdict
 
 from app.judge import fuse, llm_judge
 from app.retriever import search
-from app.rules import analyze_text
+from app.rules import TACTIC_EN, analyze_text
 
 
-def analyze(text: str, source: str = "text", use_llm: bool = True) -> dict:
+def analyze(text: str, source: str = "text", use_llm: bool = True, lang: str = "zh") -> dict:
     t0 = time.perf_counter()
     rule = analyze_text(text)
     matches = search(rule.text)
-    llm = llm_judge(rule.text, rule, source, matches) if use_llm and rule.text else None
-    final = fuse(rule, llm, matches)
+    llm = llm_judge(rule.text, rule, source, matches, lang=lang) if use_llm and rule.text else None
+    final = fuse(rule, llm, matches, lang=lang)
     return {
         "source": source,
         "text": rule.text,
         "verdict": final.to_dict(),
         "layers": {
             "rules": {"score": rule.score, "level": rule.level, "tactics": rule.tactic_names,
+                      "tactics_en": [TACTIC_EN.get(t, t) for t in rule.tactics],
                       "signals": rule.signals,
                       "evidence": [asdict(e) for e in rule.evidence],
                       "urls": [asdict(u) for u in rule.urls],
@@ -34,23 +35,29 @@ def analyze(text: str, source: str = "text", use_llm: bool = True) -> dict:
     }
 
 
-def analyze_audio(data: bytes, source: str = "voice", engine: str | None = None) -> dict:
+def analyze_audio(data: bytes, source: str = "voice", engine: str | None = None, lang: str = "zh") -> dict:
     from app.asr import transcribe_bytes
 
     tr = transcribe_bytes(data, engine)
-    out = analyze(tr.text, source)
+    out = analyze(tr.text, source, lang=lang)
     out["transcript"] = {"engine": tr.engine, "duration_s": tr.duration_s,
                          "latency_ms": tr.latency_ms, "segments": tr.segments}
     out["timing_ms"]["asr"] = tr.latency_ms
     return out
 
 
-def analyze_image(data: bytes, mime_type: str) -> dict:
-    from app.vision import read_screenshot
+def analyze_images(images: list[tuple[bytes, str]], lang: str = "zh") -> dict:
+    """One message shown in one or more screenshots (a long e-mail scrolled
+    across 2-3 pictures): read them together in order, then judge once."""
+    from app.vision import read_screenshots
 
-    sr = read_screenshot(data, mime_type)
-    out = analyze(sr.as_text(), "image")
-    out["screen"] = {"channel": sr.channel, "sender": sr.sender, "urls": sr.urls,
+    sr = read_screenshots(images)
+    out = analyze(sr.as_text(), "image", lang=lang)
+    out["screen"] = {"channel": sr.channel, "sender": sr.sender, "urls": sr.urls, "pages": len(images),
                      "phones": sr.phones, "latency_ms": sr.latency_ms, "cached": sr.cached}
     out["timing_ms"]["vision"] = sr.latency_ms
     return out
+
+
+def analyze_image(data: bytes, mime_type: str, lang: str = "zh") -> dict:
+    return analyze_images([(data, mime_type)], lang)

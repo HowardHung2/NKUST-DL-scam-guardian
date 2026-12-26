@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from app import cache
 from app.config import GEMINI_API_KEY, JUDGE_MODEL
 from app.retriever import Match, search
-from app.rules import RuleResult, level_for
+from app.rules import TACTIC_EN, RuleResult, level_for
 
 PROMPT_VERSION = "judge-v2"
 
@@ -37,6 +37,11 @@ SYSTEM = f"""你是「防詐守門員」，幫台灣的長輩判斷一段通話�
 - 出現詐騙手法但還沒要求錢或個資，判為 yellow；手法加上要求付款、交卡、驗證碼、點可疑連結，判為 red。
 - elder_message 用長輩聽得懂的白話，口語、短句，不超過 60 個字，直接說該怎麼做。
 - evidence 必須逐字引用原文中的句子。"""
+
+# English mode of the website: same judgement, explanation written in English.
+EN_NOTE = """
+- 使用者看的是英文版介面：tactic、reasons、elder_message、family_summary 請用簡單的英文撰寫
+  （elder_message 不超過 35 個英文字）；evidence 仍然逐字引用原文的中文句子。"""
 
 RESPONSE_SCHEMA = {
     "type": "object",
@@ -104,14 +109,15 @@ def _match_hints(matches: list[Match]) -> str:
 
 
 def llm_judge(text: str, rule: RuleResult, source: str = "text",
-              matches: list[Match] | None = None, hints: bool = True) -> LlmVerdict:
+              matches: list[Match] | None = None, hints: bool = True, lang: str = "zh") -> LlmVerdict:
     """Ask the LLM. Cached by (prompt version, model, source, text).
 
     hints=False sends the text alone, without rule findings or 165 matches
     (used by the ablation study in eval/run_eval.py).
     """
     matches = search(text) if matches is None else matches
-    key = cache.make_key(PROMPT_VERSION, JUDGE_MODEL, source, text, *([] if hints else ["nohints"]))
+    extra = ([] if hints else ["nohints"]) + (["en"] if lang == "en" else [])
+    key = cache.make_key(PROMPT_VERSION, JUDGE_MODEL, source, text, *extra)
     hit = cache.get(key)
     if hit:
         return LlmVerdict(**{**hit, "cached": True})
@@ -134,7 +140,7 @@ def llm_judge(text: str, rule: RuleResult, source: str = "text",
         model=JUDGE_MODEL,
         contents=user,
         config=types.GenerateContentConfig(
-            system_instruction=SYSTEM,
+            system_instruction=SYSTEM + (EN_NOTE if lang == "en" else ""),
             temperature=0,
             response_mime_type="application/json",
             response_json_schema=RESPONSE_SCHEMA,
@@ -157,7 +163,17 @@ def llm_judge(text: str, rule: RuleResult, source: str = "text",
     return verdict
 
 
-def fuse(rule: RuleResult, llm: LlmVerdict | None, matches: list[Match] | None = None) -> FinalVerdict:
+RULE_ONLY_MSG = {
+    "zh": {"red": "這很像詐騙，先不要照對方說的做，掛掉後打 165 問問看。",
+           "yellow": "有一些可疑的地方，先別匯款或給資料，可以打 165 確認。", "green": "目前沒看到明顯的詐騙特徵。"},
+    "en": {"red": "This looks like a scam. Don't do what they ask. Hang up and call 165.",
+           "yellow": "Some things look suspicious. Don't pay or give details; call 165 to check.",
+           "green": "No clear signs of a scam so far."},
+}
+
+
+def fuse(rule: RuleResult, llm: LlmVerdict | None, matches: list[Match] | None = None,
+         lang: str = "zh") -> FinalVerdict:
     """Combine both layers.
 
     - Without the LLM, the rule score stands.
@@ -168,11 +184,10 @@ def fuse(rule: RuleResult, llm: LlmVerdict | None, matches: list[Match] | None =
     official = [asdict(m) for m in (search(rule.text) if matches is None else matches)]
     if llm is None:
         score = rule.score
-        msg = ("這很像詐騙，先不要照對方說的做，掛掉後打 165 問問看。" if rule.level == "red"
-               else "有一些可疑的地方，先別匯款或給資料，可以打 165 確認。" if rule.level == "yellow"
-               else "目前沒看到明顯的詐騙特徵。")
+        msg = RULE_ONLY_MSG.get(lang, RULE_ONLY_MSG["zh"])[rule.level]
         return FinalVerdict(rule.level, score, rule.score, None,
-                            "、".join(rule.tactic_names) or "無", msg, msg,
+                            ("、".join(rule.tactic_names) or "無") if lang != "en"
+                            else (", ".join(TACTIC_EN.get(t, t) for t in rule.tactics) or "None"), msg, msg,
                             [e.sentence for e in rule.evidence], [], rule.sources, url_reasons, official)
 
     score = round(0.4 * rule.score + 0.6 * llm.score)

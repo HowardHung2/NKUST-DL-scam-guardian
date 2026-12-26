@@ -50,6 +50,7 @@ class LiveSession:
     llm_calls: int = 0
     utt_since_llm: int = 0
     last_rule_level: str = "green"
+    lang: str = "zh"  # language of the explanation (website zh / en)
 
     # ---- audio in -------------------------------------------------------
     def add_pcm16(self, data: bytes) -> None:
@@ -122,7 +123,7 @@ async def process_utterance(sess: LiveSession, utt: np.ndarray, start: float, en
     if use_llm and (sess.utt_since_llm >= 2 or rose or sess.llm_calls == 0):
         t0 = time.perf_counter()
         try:
-            llm = await asyncio.to_thread(llm_judge, rule.text, rule, "call", matches)
+            llm = await asyncio.to_thread(llm_judge, rule.text, rule, "call", matches, True, sess.lang)
             sess.llm_calls += 0 if llm.cached else 1
             sess.utt_since_llm = 0
         except Exception as e:  # noqa: BLE001 - rules and 165 matching still work
@@ -131,7 +132,7 @@ async def process_utterance(sess: LiveSession, utt: np.ndarray, start: float, en
     else:
         llm_ms = 0
 
-    verdict = fuse(rule, llm, matches).to_dict()
+    verdict = fuse(rule, llm, matches, lang=sess.lang).to_dict()
     if llm is None and sess.best and sess.best.get("llm_score") is not None:
         # keep the last LLM explanation; let the fresh rule score push it up only
         prev = sess.best
@@ -156,7 +157,8 @@ async def process_utterance(sess: LiveSession, utt: np.ndarray, start: float, en
         "type": "risk",
         "verdict": sess.best,
         "rule_level": rule.level,
-        "rule_evidence": [{"sentence": e.sentence, "labels": e.labels} for e in rule.evidence][-6:],
+        "rule_evidence": [{"sentence": e.sentence, "labels": e.labels, "labels_en": e.labels_en}
+                          for e in rule.evidence][-6:],
         "audio_s": round(end, 1),
         "first_red_s": sess.first_red_s,
         "first_yellow_s": sess.first_yellow_s,

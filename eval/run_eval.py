@@ -27,28 +27,13 @@ sys.path.insert(0, str(ROOT))
 
 from app import cache  # noqa: E402
 from app.judge import fuse, llm_judge  # noqa: E402
+from app.metrics import metrics  # noqa: E402
 from app.retriever import search  # noqa: E402
 from app.rules import analyze_text  # noqa: E402
 
 DATA = ROOT / "eval" / "dataset.jsonl"
 SHOTS = ROOT / "data" / "eval_screens"
 IMAGE_IDS = ["s07", "s08", "s13", "s17", "s21", "l01", "l02", "l10", "l14", "l15"]
-
-
-def metrics(rows: list[dict], key: str, warn: bool) -> dict:
-    """Positive = scam. warn=True counts yellow as a warning, else only red."""
-    pos = {"red", "yellow"} if warn else {"red"}
-    tp = sum(r["label"] == "scam" and r[key] in pos for r in rows)
-    fp = sum(r["label"] == "legit" and r[key] in pos for r in rows)
-    fn = sum(r["label"] == "scam" and r[key] not in pos for r in rows)
-    tn = sum(r["label"] == "legit" and r[key] not in pos for r in rows)
-    prec = tp / (tp + fp) if tp + fp else 0.0
-    rec = tp / (tp + fn) if tp + fn else 0.0
-    return {
-        "acc": (tp + tn) / len(rows), "precision": prec, "recall": rec,
-        "f1": 2 * prec * rec / (prec + rec) if prec + rec else 0.0,
-        "fpr": fp / (fp + tn) if fp + tn else 0.0, "tp": tp, "fp": fp, "fn": fn, "tn": tn,
-    }
 
 
 def run_text(items: list[dict]) -> list[dict]:

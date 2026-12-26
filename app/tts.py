@@ -7,11 +7,17 @@ import asyncio
 from app.config import TTS_VOICE
 
 LEVEL_OPENING = {"red": "注意！這很可能是詐騙。", "yellow": "請小心，有可疑的地方。", "green": "目前看起來沒問題。"}
+LEVEL_OPENING_EN = {"red": "Warning! This is very likely a scam. ", "yellow": "Be careful, something looks suspicious. ",
+                    "green": "This looks fine. "}
+EN_VOICE = "en-US-AvaNeural"
 
 
-def speech_text(verdict: dict) -> str:
+def speech_text(verdict: dict, lang: str = "zh") -> str:
     """Short and slow-friendly: the opening, then the plain-language advice."""
     msg = verdict.get("elder_message", "").strip()
+    if lang == "en":
+        tail = " If you are not sure, call the 165 anti-fraud hotline." if verdict.get("level") != "green" else ""
+        return f"{LEVEL_OPENING_EN.get(verdict.get('level', ''), '')}{msg}{tail}"
     opening = LEVEL_OPENING.get(verdict.get("level", ""), "")
     if msg.startswith(("這是詐騙", "這很可能是詐騙", "注意")):
         opening = ""

@@ -9,3 +9,11 @@ __pycache__/
 .pytest_cache/
 data/
 *.sqlite
+
+# Papers: link only, PDFs stay local (publisher licences differ)
+papers/*
+!papers/README.md
+# Your own screenshots stay on this computer (may contain personal data)
+samples/user/*
+!samples/user/README.md
+!samples/user/labels-example.txt

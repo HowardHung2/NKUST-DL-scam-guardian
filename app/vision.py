@@ -54,8 +54,23 @@ class ScreenRead:
         return "\n".join(p for p in parts if p)
 
 
+MULTI_NOTE = """
+這 {n} 張截圖是「同一則」訊息或電子郵件往下捲動的連續畫面，已依順序排好。
+請把它們當成一則內容合併抄寫：上下兩張重疊的部分只寫一次，不要重複。"""
+
+
 def read_screenshot(image: bytes, mime_type: str = "image/png") -> ScreenRead:
-    key = cache.make_key("vision-v2", VISION_MODEL, cache.make_key(image.hex()))
+    return read_screenshots([(image, mime_type)])
+
+
+def read_screenshots(images: list[tuple[bytes, str]]) -> ScreenRead:
+    """Read one message from 1-6 screenshots in a single model call."""
+    if not images:
+        raise ValueError("no image")
+    if len(images) == 1:  # same key as before, so earlier cached reads still count
+        key = cache.make_key("vision-v2", VISION_MODEL, cache.make_key(images[0][0].hex()))
+    else:
+        key = cache.make_key("vision-multi-v1", VISION_MODEL, *(cache.make_key(b.hex()) for b, _ in images))
     hit = cache.get(key)
     if hit:
         return ScreenRead(**{**hit, "cached": True})
@@ -68,10 +83,11 @@ def read_screenshot(image: bytes, mime_type: str = "image/png") -> ScreenRead:
     t0 = time.perf_counter()
     resp = client.models.generate_content(
         model=VISION_MODEL,
-        contents=[types.Part.from_bytes(data=image, mime_type=mime_type), PROMPT],
+        contents=[*(types.Part.from_bytes(data=b, mime_type=m) for b, m in images),
+                  PROMPT + (MULTI_NOTE.format(n=len(images)) if len(images) > 1 else "")],
         config=types.GenerateContentConfig(
             temperature=0, response_mime_type="application/json",
-            response_json_schema=SCHEMA, max_output_tokens=1500,
+            response_json_schema=SCHEMA, max_output_tokens=1500 * min(len(images), 3),
             # Reading text needs no reasoning: minimal thinking is faster and cheaper.
             thinking_config=types.ThinkingConfig(thinking_level="minimal"),
         ),

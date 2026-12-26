@@ -1,0 +1,9 @@
+{
+ "note": "Measured 2026-12-26 with eval/live_replay.py (server clock) and three recorded browser runs (eval/make_video.py, eval/capture_screens.py). Synthetic calls made by eval/make_call_audio.py.",
+ "calls": [
+  {"id": "call_scam_prosecutor", "label": "scam", "audio_s": 48.8, "first_yellow_s": 14.4, "first_red_s": 23.7,
+   "trigger_sentence_start_s": 18.2, "browser_red_s": [24.1, 24.2, 27.5], "llm_calls": 7, "final": "red"},
+  {"id": "call_normal_son", "label": "legit", "audio_s": 34.3, "first_yellow_s": null, "first_red_s": null,
+   "llm_calls": 5, "final": "green"}
+ ]
+}

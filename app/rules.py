@@ -152,6 +152,7 @@ SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；;\n])")
 class Evidence:
     sentence: str
     labels: list[str]  # Chinese labels of what was found in this sentence
+    labels_en: list[str] = field(default_factory=list)  # the same labels in English
 
 
 @dataclass
@@ -203,10 +204,12 @@ def analyze_text(text: str) -> RuleResult:
             continue
         guarded = bool(NEGATION_GUARD.search(sentence))
         labels: list[str] = []
+        labels_en: list[str] = []
         for t in TACTICS:
             if any(re.search(p, sentence) for p in t.patterns):
                 tactic_hits[t.id] = t
                 labels.append(t.name)
+                labels_en.append(TACTIC_EN.get(t.id, t.id))
         for sid, (name, patterns, _w, _src) in SIGNALS.items():
             if any(re.search(p, sentence) for p in patterns):
                 # Advice such as "請勿提供密碼" mentions a red-flag word without asking for it.
@@ -214,8 +217,9 @@ def analyze_text(text: str) -> RuleResult:
                     continue
                 signal_hits.add(sid)
                 labels.append(name)
+                labels_en.append(SIGNAL_EN.get(sid, sid))
         if labels:
-            evidence.append(Evidence(sentence=sentence, labels=labels))
+            evidence.append(Evidence(sentence=sentence, labels=labels, labels_en=labels_en))
 
     urls = [check_url(u) for u in extract_urls(text)]
     bad_urls = [u for u in urls if u.score >= 30]
@@ -252,3 +256,25 @@ def analyze_text(text: str) -> RuleResult:
         accounts=accounts,
         text=text,
     )
+
+
+# English names for the website's English mode (the Chinese names above are the
+# official 165 Dashboard wording and stay the primary names).
+TACTIC_EN: dict[str, str] = {
+    "fake_official": "Impersonating officials (police, prosecutors)", "guess_who": "\"Guess who I am\" (fake relative)",
+    "line_hijack": "Hijacked LINE account", "installment": "Fake billing error / cancel instalments",
+    "investment": "Fake investment", "phishing": "Phishing link", "romance_invest": "Romance scam (investment)",
+    "romance_marriage": "Romance scam (marriage / parcels)", "sex_scam": "Sex-service extortion",
+    "fake_buyer": "Fake buyer cheating a seller", "prize": "Fake prize notice", "fake_job": "Fake job offer",
+    "fake_loan": "Fake bank loan", "fake_shopping": "Fake online shopping", "fake_ad": "Fake advertisement",
+    "account_card": "Collecting bank accounts / cards", "game": "Online game trading", "fake_charity": "Fake charity / relief",
+    "prepay": "Fake prepaid purchase", "fake_courier": "Fake cash-on-delivery parcel",
+    "sim_purchase": "Buying passbooks / SIM cards", "bec": "Business e-mail compromise",
+    "card_fraud": "Credit card fraud", "fake_sales": "Fake sales (columbarium plots)", "lottery": "Fake lottery insider",
+}
+SIGNAL_EN: dict[str, str] = {
+    "pressure": "Time pressure", "secrecy": "Asks you to keep it secret",
+    "stay_on_line": "Don't hang up / call 165 on this line", "payment": "Asks for payment or transfer",
+    "hand_over": "Asks you to hand over cards or cash", "credential": "Asks for personal data or codes",
+    "move_channel": "Moves you to LINE", "foreign_number": "Foreign phone number",
+}
