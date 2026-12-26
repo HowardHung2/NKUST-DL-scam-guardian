@@ -40,6 +40,10 @@
 - **訊息截圖**：簡訊、LINE、Email 截圖，讀出文字並檢查每個網址（仿冒網域、`.top`、短網址等）。
 - **三種輸入共用同一套判斷**：官方規則（L1）＋ 288 句官方話術比對（L2）＋ LLM（L3）。
 - **一定唸出來**：一句長輩聽得懂的話，並有「傳給家人」按鈕。
+- **一則訊息可多張截圖**：較長的 Email 可一次加入 2–6 張截圖，一次送出合併讀取並去除重疊。
+- **中文／英文**：下拉選單切換整個網站；英文模式下說明與語音播報也是英文（引用的可疑句子保留中文原文）。
+- **資訊分頁**：「判斷方式」（每條規則、權重與來源，由程式碼直接產生）、「實驗成果」（準確率怎麼算、消融實驗、混淆矩陣、即時旁聽秒數、限制）、「參考文獻」（論文與官方來源）。
+- **測試模式**：打開開關後，各輸入頁出現一鍵模擬樣本（合成通話、語音訊息、簡訊與 Email 截圖），結果自動和標準答案 `samples/manifest.csv` 比對；也能用自己的截圖計分（放在 `samples/user/`，不進版控）。
 
 ## 3. 運作方式
 
@@ -86,7 +90,7 @@
 2. 複製 `.env.example` 為 `.env`，填入自己的 `GEMINI_API_KEY`。**絕對不要上傳 `.env`。**
 3. 執行：`uvicorn app.main:app --port 8000`，開啟 <http://127.0.0.1:8000>。
 
-麥克風需要 `localhost`／`127.0.0.1` 或 HTTPS；已在 Chrome 測試。其他指令：`pytest`（20 個單元測試，不需金鑰）、`python eval/run_eval.py`（評估）、`python eval/make_call_audio.py` 與 `python eval/live_replay.py data/calls/*.wav`（產生合成通話並模擬即時旁聽）。
+麥克風需要 `localhost`／`127.0.0.1` 或 HTTPS；已在 Chrome 測試。其他指令：`pytest`（24 個單元測試，不需金鑰）、`python eval/run_eval.py`（評估）、`python eval/make_samples.py` 與 `python eval/run_samples.py`（產生並計分測試模式樣本，16/16 判對；加 `--user` 計分你在 `samples/user/` 的截圖，見該資料夾 README）、`python eval/make_call_audio.py` 與 `python eval/live_replay.py data/calls/*.wav`（產生合成通話並模擬即時旁聽）。
 
 ## 6. 使用的 AI 工具
 
@@ -96,10 +100,10 @@ Claude Code（Claude Opus）協助規劃、撰寫與測試程式、撰寫測試�
 
 - **主要資料來源**：內政部警政署 [165 打詐儀錶板「詐騙手法」](https://165dashboard.tw/fraud-method)：25 類手法、288 句官方話術，2026-12-26 擷取存於 `app/knowledge/165_fraud_methods.json`。所有來源與規則對應見 [docs/SOURCES.md](docs/SOURCES.md)。
 - **官方新聞稿**：[S1 刑事局 114 年上半年假檢警詐騙分析](https://www.moi.gov.tw/News_Content.aspx?n=4&s=330876)、[S2 假冒戶政、檢警一條龍詐騙](https://www.moi.gov.tw/News_Content.aspx?n=4&s=339591)、[S4 中央社：11 月簡訊詐騙月增逾 3 倍](https://www.cna.com.tw/news/asoc/202612230170.aspx)、[S5 內政部：小心假 165](https://www.moi.gov.tw/News_Content.aspx?n=2&s=323333)。
-- **論文**：[Combating Phone Scams with LLM-based Detection (arXiv:2409.11643)](https://arxiv.org/abs/2409.11643)、[LLM-based Real-time Detection of Phone Scams (arXiv:2502.03964)](https://arxiv.org/abs/2502.03964)、[Whisper (arXiv:2212.04356)](https://arxiv.org/abs/2212.04356)。
+- **論文**：[Combating Phone Scams with LLM-based Detection (arXiv:2409.11643)](https://arxiv.org/abs/2409.11643)、[LLM-based Real-time Detection of Phone Scams (arXiv:2502.03964)](https://arxiv.org/abs/2502.03964)、[Whisper (arXiv:2212.04356)](https://arxiv.org/abs/2212.04356)、[RAG（NeurIPS 2020，arXiv:2005.11401）](https://arxiv.org/abs/2005.11401)、Robertson & Zaragoza [BM25 and Beyond（2009）](https://doi.org/10.1561/1500000019)、[多模態 LLM 偵測釣魚網頁（eCrime 2024，arXiv:2408.05941）](https://arxiv.org/abs/2408.05941)。網站「參考文獻」頁說明每篇怎麼用。
 - **文件**：[Gemini API](https://ai.google.dev/gemini-api/docs)、[FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/)、[AudioWorklet (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)。
 - **模型與服務**：Google Gemini 3.5 Flash／Flash-Lite／Transcribe、OpenAI Whisper large-v3-turbo（mlx-community 的 MLX 版）、Microsoft Edge TTS（經 [edge-tts](https://github.com/rany2/edge-tts)）。
 - **資料**：所有測試訊息、通話與截圖皆為本專案虛構，未使用任何真人資料。
-- **聲音**：只使用合成語音（Microsoft Edge TTS：`zh-TW-HsiaoChenNeural`、`zh-TW-YunJheNeural`），用於語音播報與測試通話。
+- **聲音**：只使用合成語音（Microsoft Edge TTS：`zh-TW-HsiaoChenNeural`、`zh-TW-HsiaoYuNeural`、`zh-TW-YunJheNeural`、`en-US-AvaNeural`），用於語音播報、測試通話與 `samples/` 的語音訊息樣本。
 - **圖片與圖示**：本系統截圖；圖示為自繪 inline SVG；視覺風格沿用我先前的網站專案。
 - **他人程式碼**：無直接複製；使用的函式庫列於 `requirements.txt`。

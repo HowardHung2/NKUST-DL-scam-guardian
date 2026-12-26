@@ -40,6 +40,10 @@
 - **Message screenshot**: SMS, LINE or Email screenshots; the app reads the text and checks every link (look-alike domains, `.top`, short links…).
 - **Same judge for all three inputs**: official rules (L1) + search in 288 official scam phrases (L2) + an LLM (L3).
 - **Always spoken**: the answer is one short sentence for older adults, read aloud, with a "send to family" button.
+- **One message, several screenshots**: a long e-mail can be added as 2–6 screenshots; they are read together in one call and overlaps are removed.
+- **Chinese / English**: a language menu switches the whole site; in English the explanation and the spoken answer are in English too (quoted sentences stay in the original Chinese).
+- **Information pages**: *How it works* (every rule, weight and source, generated from the code), *Results* (how accuracy is measured, ablation, confusion matrix, live timing, limits) and *References* (papers and official sources).
+- **Test mode**: a switch adds one-click simulated samples to each input page (synthetic calls, voice messages, SMS and e-mail screenshots) and checks each result against the answer sheet `samples/manifest.csv`. Your own screenshots can be scored the same way (`samples/user/`, never committed).
 
 ## 3. How It Works
 
@@ -88,8 +92,9 @@ Full numbers: [eval/RESULTS.md](eval/RESULTS.md) (made by `eval/run_eval.py`). T
 
 The microphone needs `localhost` / `127.0.0.1` or HTTPS. Tested in Chrome. Other scripts:
 
-- `pytest`: 20 unit tests of the rules and the retriever (no API key needed).
+- `pytest`: 24 unit tests of the rules, the retriever and the website's rule tables (no API key needed).
 - `python eval/run_eval.py`: the evaluation above.
+- `python eval/make_samples.py` then `python eval/run_samples.py`: build the test-mode samples and score them (16/16 correct); `python eval/run_samples.py --user` scores your own screenshots in `samples/user/` (see its README).
 - `python eval/make_call_audio.py` then `python eval/live_replay.py data/calls/*.wav`: make synthetic test calls and stream them through live mode.
 
 ## 6. AI Tools Used
@@ -100,10 +105,10 @@ Claude Code (Claude Opus) helped plan the project, write and test the code, writ
 
 - **Main data source**: National Police Agency, [165 Dashboard: Scam Methods (165打詐儀錶板「詐騙手法」)](https://165dashboard.tw/fraud-method): 25 scam types and 288 official scam phrases, retrieved 2026-12-26 into `app/knowledge/165_fraud_methods.json`. All sources with their use in the rules: [docs/SOURCES.md](docs/SOURCES.md).
 - **Official news releases**: [NPA: fake police/prosecutor scam analysis, 1st half of 2025 (S1)](https://www.moi.gov.tw/News_Content.aspx?n=4&s=330876); [NPA: fake household office + police chain scam (S2)](https://www.moi.gov.tw/News_Content.aspx?n=4&s=339591); [CNA: SMS scams up 3× in November 2026 (S4)](https://www.cna.com.tw/news/asoc/202612230170.aspx); [MOI: fake 165 calls (S5)](https://www.moi.gov.tw/News_Content.aspx?n=2&s=323333).
-- **Papers**: [Combating Phone Scams with LLM-based Detection: Where Do We Stand? (arXiv:2409.11643)](https://arxiv.org/abs/2409.11643); ["It Warned Me Just at the Right Moment": LLM-based Real-time Detection of Phone Scams (arXiv:2502.03964)](https://arxiv.org/abs/2502.03964); [Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)](https://arxiv.org/abs/2212.04356).
+- **Papers**: [Combating Phone Scams with LLM-based Detection: Where Do We Stand? (arXiv:2409.11643)](https://arxiv.org/abs/2409.11643); ["It Warned Me Just at the Right Moment": Exploring LLM-based Real-time Detection of Phone Scams (arXiv:2502.03964)](https://arxiv.org/abs/2502.03964); [Robust Speech Recognition via Large-Scale Weak Supervision (Whisper, arXiv:2212.04356)](https://arxiv.org/abs/2212.04356); [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (NeurIPS 2020, arXiv:2005.11401)](https://arxiv.org/abs/2005.11401); Robertson & Zaragoza, [The Probabilistic Relevance Framework: BM25 and Beyond (2009)](https://doi.org/10.1561/1500000019); [Multimodal Large Language Models for Phishing Webpage Detection and Identification (eCrime 2024, arXiv:2408.05941)](https://arxiv.org/abs/2408.05941). The website's References page says how each one is used.
 - **Documentation**: [Gemini API](https://ai.google.dev/gemini-api/docs), [FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/), [AudioWorklet (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet).
 - **Models and services**: Google Gemini 3.5 Flash / Flash-Lite / Transcribe, OpenAI Whisper large-v3-turbo (MLX port by mlx-community), Microsoft Edge TTS through [edge-tts](https://github.com/rany2/edge-tts).
 - **Data**: all test messages, calls and screenshots are made up by me for this project; no real person's data is used.
-- **Voices**: synthetic voices only (Microsoft Edge TTS, `zh-TW-HsiaoChenNeural` and `zh-TW-YunJheNeural`), for the spoken answers and the test calls.
+- **Voices**: synthetic voices only (Microsoft Edge TTS: `zh-TW-HsiaoChenNeural`, `zh-TW-HsiaoYuNeural`, `zh-TW-YunJheNeural`, `en-US-AvaNeural`), for the spoken answers, the test calls and the voice-message samples in `samples/`.
 - **Images and icons**: screenshots of my own app; icons drawn by me as inline SVG. The visual style follows my earlier web project.
 - **Code from others**: none copied; libraries are listed in `requirements.txt`.

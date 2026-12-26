@@ -26,24 +26,59 @@
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.6 4.3 2.7 6.4 7 7-4.3.6-6.4 2.7-7 7-.6-4.3-2.7-6.4-7-7 4.3-.6 6.4-2.7 7-7z"/><path d="M19 16.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z"/></symbol>
     <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.4v.1"/></symbol>
     <symbol id="i-headset" viewBox="0 0 24 24"><path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/><rect x="3.5" y="13.5" width="4" height="6" rx="1.5"/><rect x="16.5" y="13.5" width="4" height="6" rx="1.5"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v6L5 19a1.5 1.5 0 0 0 1.3 2.2h11.4A1.5 1.5 0 0 0 19 19l-5.5-9.5v-6"/><path d="M7.5 15h9"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4.5 5.5A2 2 0 0 1 6.5 3.5h13v15h-13a2 2 0 0 0-2 2z"/><path d="M4.5 20.5a2 2 0 0 0 2 1h13"/><path d="M9 8h7M9 11h5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20.5h16"/><rect x="5.5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="15.5" y="9" width="3" height="9" rx="1"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.5 5.2 3.5 8.5s-1 6.1-3.5 8.5c-2.5-2.4-3.5-5.2-3.5-8.5s1-6.1 3.5-8.5z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
   </svg>
 
-  <a class="skip-link" href="#main">跳到主要內容</a>
+  <a class="skip-link" href="#main" data-i18n="skip">跳到主要內容</a>
 
   <header class="site-header">
     <div class="container site-header__inner">
-      <button class="back-btn" id="homeBtn" hidden aria-label="回首頁">
-        <svg class="ico"><use href="#i-back"/></svg><span>回首頁</span>
+      <button class="back-btn" id="homeBtn" hidden data-i18n-attr="aria-label:backAria">
+        <svg class="ico"><use href="#i-back"/></svg><span data-i18n="back">回首頁</span>
       </button>
-      <a class="brand" href="/" aria-label="防詐守門員 首頁">
+      <a class="brand" href="#/" data-i18n-attr="aria-label:brandAria">
         <span class="brand__mark"><svg class="ico"><use href="#i-shield"/></svg></span>
-        <span class="brand__name">防詐守門員<small>Scam Guardian</small></span>
+        <span class="brand__name"><span data-i18n="brand">防詐守門員</span><small data-i18n="brandSub">Scam Guardian</small></span>
       </a>
-      <a class="call-pill" href="tel:165" aria-label="撥打 165 反詐騙專線">
-        <svg class="ico"><use href="#i-phone"/></svg><span>165 專線</span>
-      </a>
+      <a class="call-pill" href="tel:165" data-i18n-attr="aria-label:callAria">
+          <svg class="ico"><use href="#i-phone"/></svg><span data-i18n="call165">165 專線</span>
+        </a>
+      <div class="header-tools">
+        <label class="lang-select">
+          <svg class="ico"><use href="#i-globe"/></svg>
+          <span class="sr-only">語言 Language</span>
+          <select id="langSel">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="toggle toggle--sm" title="">
+          <input type="checkbox" id="testMode">
+          <span class="toggle__track" aria-hidden="true"></span>
+          <span data-i18n="testMode">測試模式</span>
+        </label>
+
+      </div>
     </div>
+    <nav class="site-nav" data-i18n-attr="aria-label:navAria">
+      <div class="container site-nav__inner">
+        <a href="#/" data-nav="check"><svg class="ico"><use href="#i-shield"/></svg><span data-i18n="navCheck">幫我檢查</span></a>
+        <a href="#/method" data-nav="method"><svg class="ico"><use href="#i-rule"/></svg><span data-i18n="navMethod">判斷方式</span></a>
+        <a href="#/results" data-nav="results"><svg class="ico"><use href="#i-chart"/></svg><span data-i18n="navResults">實驗成果</span></a>
+        <a href="#/refs" data-nav="refs"><svg class="ico"><use href="#i-book"/></svg><span data-i18n="navRefs">參考文獻</span></a>
+      </div>
+    </nav>
   </header>
+  <div class="test-banner" id="testBanner" hidden>
+    <div class="container"><svg class="ico"><use href="#i-flask"/></svg> <span data-i18n="testBanner">測試模式：各輸入頁會出現模擬樣本按鈕，結果會和標準答案比對。</span></div>
+  </div>
 
   <main id="main">
     <!-- ===== Home ===== -->
@@ -56,9 +91,9 @@
         </div>
         <div class="container hero__inner">
           <div class="hero__copy">
-            <p class="eyebrow">AI 防詐小幫手</p>
-            <h1>電話、語音、訊息<br>不確定？<span class="hl">問我就對了</span></h1>
-            <p class="lead">我會一起聽、一起看，用紅黃綠燈告訴你安不安全，還會把結果唸給你聽。</p>
+            <p class="eyebrow" data-i18n="heroEyebrow">AI 防詐小幫手</p>
+            <h1 data-i18n="heroTitle">電話、語音、訊息<br>不確定？<span class="hl">問我就對了</span></h1>
+            <p class="lead" data-i18n="heroLead">我會一起聽、一起看，用紅黃綠燈告訴你安不安全，還會把結果唸給你聽。</p>
           </div>
           <div class="hero__media" aria-hidden="true">
             <div class="blob"></div>
@@ -73,63 +108,63 @@
 
       <div class="container">
         <div class="section-heading">
-          <h2>你想讓我看什麼？</h2>
+          <h2 data-i18n="chooseTitle">你想讓我看什麼？</h2>
         </div>
         <div class="choice-grid">
           <button class="choice" id="goLive" style="--tone: var(--c-brand); --tone-soft: var(--c-brand-soft)">
             <span class="choice__icon"><svg class="ico"><use href="#i-phone"/></svg></span>
-            <span class="choice__title">通話旁聽</span>
-            <span class="choice__desc">接到可疑電話時，開擴音、按這裡，我在旁邊一起聽</span>
-            <span class="choice__go">開始旁聽 <svg class="ico"><use href="#i-arrow"/></svg></span>
+            <span class="choice__title" data-i18n="liveTitle">通話旁聽</span>
+            <span class="choice__desc" data-i18n="liveDesc">接到可疑電話時，開擴音、按這裡，我在旁邊一起聽</span>
+            <span class="choice__go"><span data-i18n="liveGo">開始旁聽</span> <svg class="ico"><use href="#i-arrow"/></svg></span>
           </button>
           <button class="choice" id="goVoice" style="--tone: var(--c-accent); --tone-soft: var(--c-accent-soft)">
             <span class="choice__icon"><svg class="ico"><use href="#i-mic"/></svg></span>
-            <span class="choice__title">語音訊息</span>
-            <span class="choice__desc">LINE 語音、通話錄音，上傳或現場錄給我聽</span>
-            <span class="choice__go">給我聽 <svg class="ico"><use href="#i-arrow"/></svg></span>
+            <span class="choice__title" data-i18n="voiceTitle">語音訊息</span>
+            <span class="choice__desc" data-i18n="voiceDesc">LINE 語音、通話錄音，上傳或現場錄給我聽</span>
+            <span class="choice__go"><span data-i18n="voiceGo">給我聽</span> <svg class="ico"><use href="#i-arrow"/></svg></span>
           </button>
           <button class="choice" id="goImage" style="--tone: var(--c-sun-deep); --tone-soft: var(--c-sun-soft)">
             <span class="choice__icon"><svg class="ico"><use href="#i-image"/></svg></span>
-            <span class="choice__title">訊息截圖</span>
-            <span class="choice__desc">簡訊、LINE、Email 的截圖，傳給我看</span>
-            <span class="choice__go">給我看 <svg class="ico"><use href="#i-arrow"/></svg></span>
+            <span class="choice__title" data-i18n="imageTitle">訊息截圖</span>
+            <span class="choice__desc" data-i18n="imageDesc">簡訊、LINE、Email 的截圖，傳給我看</span>
+            <span class="choice__go"><span data-i18n="imageGo">給我看</span> <svg class="ico"><use href="#i-arrow"/></svg></span>
           </button>
         </div>
 
         <details class="card paste">
-          <summary><svg class="ico"><use href="#i-text"/></svg>或直接貼上文字</summary>
-          <textarea id="pasteText" rows="4" placeholder="把可疑的訊息內容貼在這裡"></textarea>
-          <button class="button button--primary" id="pasteGo">幫我看看</button>
+          <summary><svg class="ico"><use href="#i-text"/></svg><span data-i18n="pasteSummary">或直接貼上文字</span></summary>
+          <textarea id="pasteText" rows="4" placeholder="把可疑的訊息內容貼在這裡" data-i18n-attr="placeholder:pastePh"></textarea>
+          <button class="button button--primary" id="pasteGo" data-i18n="pasteGo">幫我看看</button>
         </details>
       </div>
 
       <div class="section section--mist">
         <div class="container">
           <div class="section-heading">
-            <p class="eyebrow">我怎麼判斷</p>
-            <h2>三層把關，每一條都有出處</h2>
+            <p class="eyebrow" data-i18n="howEyebrow">我怎麼判斷</p>
+            <h2 data-i18n="howTitle">三層把關，每一條都有出處</h2>
           </div>
           <ol class="steps">
             <li class="card step">
               <span class="step__no">1</span>
               <svg class="ico step__ico"><use href="#i-rule"/></svg>
-              <h3>官方詐騙手法規則</h3>
-              <p>依照 165 打詐儀錶板公布的 25 類手法，找出「要你轉帳」「不能告訴家人」等警訊，並檢查可疑網址。</p>
+              <h3 data-i18n="step1T">官方詐騙手法規則</h3>
+              <p data-i18n="step1D">依照 165 打詐儀錶板公布的 25 類手法，找出「要你轉帳」「不能告訴家人」等警訊，並檢查可疑網址。</p>
             </li>
             <li class="card step">
               <span class="step__no">2</span>
               <svg class="ico step__ico"><use href="#i-search"/></svg>
-              <h3>比對 165 官方話術</h3>
-              <p>跟警政署整理的 288 句真實詐騙話術比對，像不像一看就知道。</p>
+              <h3 data-i18n="step2T">比對 165 官方話術</h3>
+              <p data-i18n="step2D">跟警政署整理的 288 句真實詐騙話術比對，像不像一看就知道。</p>
             </li>
             <li class="card step">
               <span class="step__no">3</span>
               <svg class="ico step__ico"><use href="#i-spark"/></svg>
-              <h3>AI 綜合判斷</h3>
-              <p>AI 讀完整段內容，用一句長輩聽得懂的話說明結果，並整理一段可以傳給家人的摘要。</p>
+              <h3 data-i18n="step3T">AI 綜合判斷</h3>
+              <p data-i18n="step3D">AI 讀完整段內容，用一句長輩聽得懂的話說明結果，並整理一段可以傳給家人的摘要。</p>
             </li>
           </ol>
-          <p class="source-note">規則與話術來源：內政部警政署 165 打詐儀錶板、內政部新聞稿等，完整清單見專案 docs/SOURCES.md。</p>
+          <p class="source-note"><span data-i18n="sourceNote">規則與話術來源：內政部警政署 165 打詐儀錶板、內政部新聞稿等。</span> <a href="#/method" data-i18n="sourceMore">看完整判斷方式與來源 →</a></p>
         </div>
       </div>
     </section>
@@ -149,48 +184,58 @@
           <label class="toggle">
             <input type="checkbox" id="earphone">
             <span class="toggle__track" aria-hidden="true"></span>
-            <span><svg class="ico"><use href="#i-headset"/></svg> 我戴著耳機：紅燈時用聲音提醒我</span>
+            <span><svg class="ico"><use href="#i-headset"/></svg> <span data-i18n="earphone">我戴著耳機：紅燈時用聲音提醒我</span></span>
           </label>
-          <button class="button button--danger button--lg" id="liveStop">結束旁聽</button>
+          <button class="button button--primary button--lg" id="liveMic" hidden><svg class="ico"><use href="#i-mic"/></svg> <span data-i18n="liveMic">用麥克風開始旁聽</span></button>
+          <button class="button button--danger button--lg" id="liveStop" data-i18n="liveStop">結束旁聽</button>
         </div>
-        <p class="note">提醒不會從喇叭大聲播出，避免對方聽到。</p>
+        <p class="note" data-i18n="liveNote">提醒不會從喇叭大聲播出，避免對方聽到。</p>
       </div>
-      <h3 class="list-title">聽到的內容 <small>（最新的在最上面）</small></h3>
-      <ol class="transcript" id="liveTranscript"></ol>
+      <div class="card test-panel" id="liveTest" hidden></div>
+      <h3 class="list-title"><span data-i18n="heard">聽到的內容</span> <small data-i18n="newestFirst">（最新的在最上面）</small></h3>
+      <ol class="transcript" id="liveTranscript" data-i18n-attr="data-empty:transcriptEmpty" data-empty="還沒有聽到聲音，開始講話後會一句一句出現在這裡。"></ol>
     </section>
 
     <!-- ===== Voice message ===== -->
     <section id="voice" class="view container" hidden>
       <div class="card input-card">
         <span class="input-card__icon" style="--tone: var(--c-accent); --tone-soft: var(--c-accent-soft)"><svg class="ico"><use href="#i-mic"/></svg></span>
-        <h2>給我聽聽看</h2>
-        <p>上傳 LINE 語音或通話錄音，也可以直接現場錄給我聽。</p>
+        <h2 data-i18n="voiceH">給我聽聽看</h2>
+        <p data-i18n="voiceP">上傳 LINE 語音或通話錄音，也可以直接現場錄給我聽。</p>
         <div class="input-card__actions">
           <label class="button button--primary button--lg">
-            <svg class="ico"><use href="#i-folder"/></svg> 選擇音檔
+            <svg class="ico"><use href="#i-folder"/></svg> <span data-i18n="pickAudio">選擇音檔</span>
             <input type="file" id="voiceFile" accept="audio/*,.m4a,.aac,.mp3,.wav,.webm,.ogg" hidden>
           </label>
           <button class="button button--ghost button--lg" id="recBtn">⏺ 現場錄音</button>
         </div>
-        <p class="note">錄音或上傳後會自動分析。</p>
+        <p class="note" data-i18n="voiceNote">錄音或上傳後會自動分析。</p>
       </div>
+      <div class="card test-panel" id="voiceTest" hidden></div>
     </section>
 
     <!-- ===== Screenshot ===== -->
     <section id="image" class="view container" hidden>
       <div class="card input-card">
         <span class="input-card__icon" style="--tone: var(--c-sun-deep); --tone-soft: var(--c-sun-soft)"><svg class="ico"><use href="#i-image"/></svg></span>
-        <h2>給我看看截圖</h2>
-        <p>簡訊、LINE、Email 都可以，我會幫你讀內容、檢查網址。</p>
+        <h2 data-i18n="imageH">給我看看截圖</h2>
+        <p data-i18n="imageP">簡訊、LINE、Email 都可以，我會幫你讀內容、檢查網址。</p>
         <div class="input-card__actions">
           <label class="button button--primary button--lg">
-            <svg class="ico"><use href="#i-folder"/></svg> 選擇截圖
-            <input type="file" id="imageFile" accept="image/*" hidden>
+            <svg class="ico"><use href="#i-folder"/></svg> <span id="pickImageLbl" data-i18n="pickImage">選擇截圖</span>
+            <input type="file" id="imageFile" accept="image/*" multiple hidden>
           </label>
         </div>
-        <p class="note">在電腦上也可以直接按 Ctrl+V（Mac 按 ⌘+V）貼上截圖。</p>
-        <img id="imagePreview" class="preview" alt="" hidden>
+        <p class="note" data-i18n="imageNote">一封 Email 要好幾張才拍得完？可以一次選多張，或再按一次繼續加入，我會依順序合併成一則來判斷。電腦上也可以按 Ctrl+V（Mac 按 ⌘+V）貼上。</p>
+        <div class="img-queue" id="imgQueue" hidden>
+          <ol class="thumbs" id="thumbs"></ol>
+          <div class="input-card__actions">
+            <button class="button button--primary button--lg" id="imgGo"></button>
+            <button class="button button--ghost button--lg" id="imgClear" data-i18n="imgClear">清除重選</button>
+          </div>
+        </div>
       </div>
+      <div class="card test-panel" id="imageTest" hidden></div>
     </section>
 
     <!-- ===== Busy ===== -->
@@ -198,7 +243,7 @@
       <div class="card busy-card" role="status" aria-live="polite">
         <div class="spinner" aria-hidden="true"></div>
         <p class="busy-text" id="busyText">正在判斷…</p>
-        <p class="note">通常只要幾秒鐘</p>
+        <p class="note" data-i18n="busyNote">通常只要幾秒鐘</p>
       </div>
     </section>
 
@@ -210,38 +255,44 @@
           <p class="eyebrow" id="resEyebrow">判斷結果</p>
           <p class="elder" id="resMsg" aria-live="polite"></p>
           <div class="result-card__actions">
-            <button class="button button--primary button--lg" id="replayBtn"><svg class="ico"><use href="#i-speaker"/></svg> 再聽一次</button>
-            <button class="button button--ghost button--lg" id="shareBtn"><svg class="ico"><use href="#i-share"/></svg> 傳給家人</button>
+            <button class="button button--primary button--lg" id="replayBtn"><svg class="ico"><use href="#i-speaker"/></svg> <span data-i18n="replay">再聽一次</span></button>
+            <button class="button button--ghost button--lg" id="shareBtn"><svg class="ico"><use href="#i-share"/></svg> <span data-i18n="share">傳給家人</span></button>
           </div>
         </div>
       </div>
+      <div class="card test-compare" id="testCompare" hidden></div>
       <div class="result-grid">
         <details class="card why" id="whyBox" open>
-          <summary>為什麼這樣判斷？</summary>
+          <summary data-i18n="whyTitle">為什麼這樣判斷？</summary>
           <div id="whyBody"></div>
         </details>
         <details class="card why">
-          <summary>我讀到／聽到的內容</summary>
+          <summary data-i18n="rawTitle">我讀到／聽到的內容</summary>
           <p class="raw" id="rawText"></p>
         </details>
       </div>
-      <p class="call-note">還是不放心？直接撥 <a href="tel:165">165 反詐騙專線</a>，或打給家人確認。</p>
+      <p class="call-note" data-i18n="callNote">還是不放心？直接撥 <a href="tel:165">165 反詐騙專線</a>，或打給家人確認。</p>
     </section>
+
+    <!-- ===== Information pages (filled by pages.js from /api/*) ===== -->
+    <section id="method" class="view page" hidden><div class="container" id="methodBody"></div></section>
+    <section id="results" class="view page" hidden><div class="container" id="resultsBody"></div></section>
+    <section id="refs" class="view page" hidden><div class="container" id="refsBody"></div></section>
   </main>
 
   <footer class="site-footer">
     <div class="container site-footer__inner">
-      <p><b>緊急狀況</b>請撥 <a href="tel:165">165 反詐騙專線</a> 或 <a href="tel:110">110</a></p>
-      <p class="small">本工具只提供參考，不能取代警方判斷。播報使用合成語音（Microsoft Edge TTS）。課程期末專案，示範資料皆為虛構。</p>
+      <p data-i18n="footEmergency"><b>緊急狀況</b>請撥 <a href="tel:165">165 反詐騙專線</a> 或 <a href="tel:110">110</a></p>
+      <p class="small" data-i18n="footNote">本工具只提供參考，不能取代警方判斷。播報與測試樣本使用合成語音（Microsoft Edge TTS）。課程期末專案，示範資料皆為虛構。</p>
     </div>
   </footer>
 
   <div class="alert-flash" id="alertFlash" hidden role="alertdialog" aria-label="詐騙警告">
     <div class="alert-flash__box">
       <svg class="ico alert-flash__ico"><use href="#i-warn"/></svg>
-      <p class="alert-flash__title">很可能是詐騙！</p>
-      <p>先掛斷電話，再打 165 確認</p>
-      <span class="alert-flash__tap">點一下關閉</span>
+      <p class="alert-flash__title" data-i18n="alertTitle">很可能是詐騙！</p>
+      <p data-i18n="alertBody">先掛斷電話，再打 165 確認</p>
+      <span class="alert-flash__tap" data-i18n="alertTap">點一下關閉</span>
     </div>
   </div>
   <audio id="player" preload="none"></audio>
