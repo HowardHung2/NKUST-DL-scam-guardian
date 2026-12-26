@@ -6,7 +6,7 @@
 
 ## Demo Video
 
-[![Watch the demo video (3 min 13 s): a real acted scam call turns red at 0:29, before any money is asked](images/video-cover.png)](https://www.youtube.com/watch?v=QbpTB31764c)
+[![Watch the demo video (3 min 13 s): a real acted scam call turns red at 0:29, before any money is asked](images/video-cover.png)](https://www.youtube.com/watch?v=SbdBDsjwabE)
 
 *3 min 13 s, simple English narration and subtitles. First a real call on speakerphone, acted by two people who agreed to be recorded (the names in the call are made up), then screenshots, a real message I received, the architecture and the results.*
 
