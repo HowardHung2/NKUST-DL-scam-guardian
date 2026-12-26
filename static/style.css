@@ -443,6 +443,28 @@ table.data { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .paper__links { display: flex; flex-wrap: wrap; gap: 10px; }
 .paper__links .button { min-height: 48px; padding: 6px 18px; font-size: 0.85rem; }
 
+/* ---------- 樣本預覽 ---------- */
+.sample-id { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.info-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: var(--c-brand-mist); color: var(--c-brand-deep); cursor: pointer; transition: transform var(--duration-press) var(--ease-out), background-color var(--duration-hover) ease; }
+.info-btn .ico { width: 1.3em; height: 1.3em; }
+.info-btn:active { transform: scale(0.94); }
+@media (hover: hover) and (pointer: fine) { .info-btn:hover { background: var(--c-brand-soft); } }
+.preview-dlg { width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 48px); padding: 0; border: 0; border-radius: var(--radius-lg); background: var(--c-white); color: var(--c-ink); box-shadow: var(--shadow-lift); }
+.preview-dlg[open] { animation: pop-in 220ms var(--ease-out); }
+.preview-dlg::backdrop { background: rgba(23, 74, 94, 0.45); }
+.preview-dlg__inner { padding: 28px; }
+.preview-dlg__head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.preview-dlg__head h3 { margin: 0 0 4px; }
+.preview-dlg__x { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; background: var(--c-brand-mist); color: var(--c-brand-ink); cursor: pointer; }
+.preview-dlg__imgs { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; }
+.preview-dlg__imgs figure { margin: 0; flex: none; width: min(320px, 78vw); }
+.preview-dlg__imgs img { display: block; width: 100%; border-radius: var(--radius-sm); box-shadow: var(--shadow-soft); }
+.preview-dlg__imgs figcaption { margin-top: 6px; text-align: center; font-size: 0.8rem; color: var(--c-muted); }
+.preview-dlg audio { width: 100%; margin: 8px 0; }
+.preview-dlg h4 { margin: 16px 0 6px; color: var(--c-brand-ink); }
+.preview-dlg__text { padding: 14px 18px; border-radius: var(--radius-sm); background: var(--c-brand-mist); font-size: 0.95rem; }
+.real-note { margin-bottom: 20px; border-left: 8px solid var(--c-sun-deep); }
+
 /* ---------- 手機 ---------- */
 @media (max-width: 760px) {
   :root { font-size: 19px; }

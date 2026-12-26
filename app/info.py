@@ -20,7 +20,8 @@ from app.sources import SOURCES, papers_with_local_files
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
 USER = SAMPLES / "user"
-USER_RESULTS = ROOT / "data" / "user_eval" / "results.json"
+USER_RESULTS = ROOT / "data" / "user_eval" / "results.json"  # full, with the text read (local only)
+REAL_RESULTS = ROOT / "eval" / "real_results.json"  # verdicts only, safe to publish
 SAMPLE_RESULTS = SAMPLES / "results.json"
 
 # The checks in url_check.check_url, with their points (kept in step by test_info).
@@ -101,12 +102,14 @@ def results() -> dict:
         "usage": [{"model": m, "kind": k, "calls": n, "in": i, "out": o, "avg_ms": round(a or 0)}
                   for m, k, n, i, o, a in cache.usage_summary()],
     }
-    for name, path in (("samples", SAMPLE_RESULTS), ("user", USER_RESULTS)):
+    for name, path in (("samples", SAMPLE_RESULTS), ("user", REAL_RESULTS)):
         if path.exists():
-            rows = json.loads(path.read_text(encoding="utf-8"))["rows"]
-            if name == "user":  # your own screenshots: show verdicts only, never their text
+            data = json.loads(path.read_text(encoding="utf-8"))
+            rows = data["rows"]
+            if name == "user":  # real screenshots: verdicts only, never the text read from them
                 rows = [{k: v for k, v in r.items() if k not in ("text", "reasons")} for r in rows]
-            out[name] = {"rows": rows, "summary": _summary(rows, "got")}
+            out[name] = {"rows": rows, "summary": _summary(rows, "got"),
+                         **{k: data[k] for k in ("generated", "source_note") if k in data}}
     return out
 
 
@@ -119,18 +122,28 @@ LABEL_WORDS = {"scam": "scam", "詐騙": "scam", "fraud": "scam", "legit": "legi
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".heic", ".gif"}
 
 
+def _user_descriptions() -> dict:
+    path = USER / "descriptions.csv"
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as f:
+        return {r["id"]: r for r in csv.DictReader(f)}
+
+
 def user_groups() -> list[dict]:
     """Your own screenshots: one folder per message, named <anything>_scam or <anything>_legit."""
     groups = []
     if not USER.exists():
         return groups
+    desc = _user_descriptions()
     for d in sorted(p for p in USER.iterdir() if p.is_dir()):
         label = next((v for k, v in LABEL_WORDS.items() if d.name.lower().endswith("_" + k)), None)
         files = sorted(f for f in d.iterdir() if f.suffix.lower() in IMAGE_EXT)
         if not files:
             continue
         groups.append({"id": d.name, "type": "image", "label": label, "files": [f"user/{d.name}/{f.name}" for f in files],
-                       "category": "你的資料", "category_en": "Your data",
+                       "category": desc.get(d.name, {}).get("description") or "你的資料",
+                       "category_en": desc.get(d.name, {}).get("description_en") or "Your data",
                        "description": f"{len(files)} 張截圖", "description_en": f"{len(files)} screenshot(s)",
                        "channel": "email" if "mail" in d.name.lower() else "message"})
     return groups

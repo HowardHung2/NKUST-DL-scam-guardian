@@ -20,7 +20,7 @@ export async function renderPage(page, el) {
   el.innerHTML = `<div class="page-loading"><div class="spinner" aria-hidden="true"></div></div>`;
   try {
     if (page === "method") el.innerHTML = methodPage(await get("/api/method"));
-    else if (page === "results") el.innerHTML = resultsPage(await get("/api/results", true));
+    else if (page === "results") el.innerHTML = resultsPage(await get("/api/results", true), await get("/api/samples", true));
     else if (page === "refs") el.innerHTML = refsPage(await get("/api/papers", true), await get("/api/method"));
   } catch (e) {
     el.innerHTML = `<p class="note">${t("loadFail")}${esc(e.message)}</p>`;
@@ -218,7 +218,39 @@ function bars(rows) {
     <span class="bars__track"><i style="transform:scaleX(${v})"></i></span><span class="bars__val">${v.toFixed(2)}</span>${note ? `<small>${note}</small>` : ""}</div>`).join("")}</div>`;
 }
 
-function resultsPage(r) {
+// ---- sample preview (ⓘ next to each simulated sample) ----
+let SAMPLES = {};
+function previewHtml(s) {
+  const files = s.files.map((f) => "/samples/" + f);
+  const media = s.type === "image"
+    ? `<div class="preview-dlg__imgs">${files.map((f, i) => `<figure><img src="${esc(f)}" alt="${i + 1}" loading="lazy"><figcaption>${i + 1} / ${files.length}</figcaption></figure>`).join("")}</div>`
+    : `<audio controls preload="none" src="${esc(files[0])}"></audio>`;
+  const transcript = s.type !== "image" && s.transcript
+    ? `<h4>${L("逐字稿（產生語音用的原文）", "Script (the text the synthetic voice reads)")}</h4><p class="preview-dlg__text">${esc(s.transcript).replaceAll(" / ", "<br>")}</p>` : "";
+  return `<header class="preview-dlg__head"><div><p class="eyebrow">${L("模擬樣本", "Simulated sample")} · ${esc(s.id)}</p>
+      <h3>${esc(lang === "en" ? s.category_en : s.category)}</h3>
+      <p class="note">${esc(lang === "en" ? s.description_en : s.description)}</p>
+      <span class="tag tag--${s.label}">${t("answer")}${t("colon")}${t(s.label)}</span></div>
+      <button class="preview-dlg__x" data-close aria-label="${L("關閉", "Close")}"><svg class="ico"><use href="#i-x"/></svg></button></header>
+    ${media}${transcript}
+    <p class="note">${L("檔案：", "Files: ")}${s.files.map((f) => `<code>samples/${esc(f)}</code>`).join(" ")}｜${L("合成語音／程式繪製，內容皆為虛構。", "Synthetic voice / drawn by code; all content is made up.")}</p>`;
+}
+document.addEventListener("click", (e) => {
+  const dlg = document.getElementById("previewDlg");
+  const b = e.target.closest("[data-preview]");
+  if (b && SAMPLES[b.dataset.preview]) {
+    document.getElementById("previewBody").innerHTML = previewHtml(SAMPLES[b.dataset.preview]);
+    dlg.showModal();
+    return;
+  }
+  if (e.target.closest("[data-close]") || e.target === dlg) {
+    dlg.querySelectorAll("audio").forEach((a) => a.pause());
+    dlg.close();
+  }
+});
+
+function resultsPage(r, sm = { samples: [] }) {
+  SAMPLES = Object.fromEntries(sm.samples.map((s) => [s.id, s]));
   const A = r.ablation;
   const full = A.full.warn;
   const n = full.n;
@@ -288,21 +320,29 @@ function resultsPage(r) {
     <p class="note">${L(`關鍵句「幫您轉接警察局」在 ${liveScam.trigger_sentence_start_s} 秒開始；三次瀏覽器實測在 ${liveScam.browser_red_s.join("、")} 秒跳出警告，也就是那句話講完後 0.4–3.8 秒。正常通話全程綠燈（${liveOk.llm_calls} 次 LLM 呼叫）。`,
       `The key sentence ("let me transfer you to the police") starts at ${liveScam.trigger_sentence_start_s} s; in three browser runs the alert came at ${liveScam.browser_red_s.join(", ")} s, i.e. 0.4–3.8 s after that sentence ended. The normal call stayed green throughout (${liveOk.llm_calls} LLM calls).`)}</p>`;
 
-  const sampleRows = (rows, withText) => table(
-    ["id", L("類型", "Type"), L("答案", "Truth"), L("系統", "System"), L("手法", "Type found"), ""],
-    rows.map((x) => [esc(x.id), { call: L("通話", "Call"), voice: L("語音", "Voice"), image: L("截圖", "Screenshot") }[x.type] + (x.pages > 1 ? ` ×${x.pages}` : ""),
+  const sampleRows = (rows, real = false) => table(
+    [real ? L("訊息", "Message") : L("樣本", "Sample"), L("類型", "Type"), L("答案", "Truth"), L("系統", "System"), L("手法", "Type found"), ""],
+    rows.map((x) => [real
+      ? `<b>${esc(x.id)}</b><br><small>${esc(lang === "en" ? x.description_en : x.description)}</small>`
+      : `<span class="sample-id">${SAMPLES[x.id] ? `<button class="info-btn" data-preview="${esc(x.id)}" aria-label="${L("預覽樣本", "Preview sample")} ${esc(x.id)}" title="${L("預覽樣本", "Preview sample")}"><svg class="ico"><use href="#i-info"/></svg></button>` : ""}${esc(x.id)}</span>`,
+      { call: L("通話", "Call"), voice: L("語音", "Voice"), image: L("截圖", "Screenshot") }[x.type] + (x.pages > 1 ? ` ×${x.pages}` : ""),
       x.label ? `<span class="tag tag--${x.label}">${t(x.label)}</span>` : "—", LV(x.got, x.score), esc(x.tactic),
       x.ok == null ? "" : `<svg class="ico ${x.ok ? "ok" : "bad"}"><use href="#i-${x.ok ? "check" : "x"}"/></svg>`]));
   const smpSec = r.samples ? `
     <p>${L(`測試模式裡的模擬樣本（samples/manifest.csv 是標準答案），用 <code>eval/run_samples.py</code> 跑完整系統：準確率 ${pct(smp.acc)}、召回率 ${pct(smp.recall)}、誤報 ${smp.fp}/${smp.fp + smp.tn}。`,
       `The test-mode samples (samples/manifest.csv is the answer sheet), run through the full system with <code>eval/run_samples.py</code>: accuracy ${pct(smp.acc)}, recall ${pct(smp.recall)}, false alarms ${smp.fp}/${smp.fp + smp.tn}.`)}</p>
+    <p class="note">${L("按 ⓘ 可以預覽樣本：截圖、音檔與逐字稿。", "Tap ⓘ to preview a sample: its screenshots, audio and script.")}</p>
     ${sampleRows(r.samples.rows)}` : "";
 
   const us = r.user?.summary?.warn;
   const userSec = r.user ? `
-    <p>${L(`你放在 samples/user/ 的真實截圖（只在本機，不上傳）：${us ? `準確率 ${pct(us.acc)}、召回率 ${pct(us.recall)}、精確率 ${pct(us.precision)}、誤報 ${us.fp}/${us.fp + us.tn}` : ""}。這裡只列燈號與對錯，不顯示截圖內容。`,
-      `Your real screenshots in samples/user/ (local only, never uploaded): ${us ? `accuracy ${pct(us.acc)}, recall ${pct(us.recall)}, precision ${pct(us.precision)}, false alarms ${us.fp}/${us.fp + us.tn}` : ""}. Only lights and right/wrong are listed, never the content.`)}</p>
-    ${us ? confusion(us) : ""}${sampleRows(r.user.rows)}`
+    <div class="card pad real-note"><p class="eyebrow">${L("資料來源", "Data source")}</p>
+      <p>${L("這一組<b>不是</b>模擬資料，而是<b>開發者本人手機實際收到的</b>簡訊／iMessage 與電子郵件截圖（真實資料），標準答案由開發者逐則確認。一則訊息若要捲動才看得完，就用 2–4 張截圖合併判斷。",
+        "This set is <b>not</b> simulated: these are SMS/iMessage and e-mail screenshots <b>the developer actually received on their own phone</b> (real data), each labelled and checked by the developer. A message that needs scrolling is judged from 2–4 screenshots together.")}</p>
+      <p class="note">${L("截圖含個人資訊（姓名、部分電話），只保留在開發者電腦、不放進 repo，也不在網頁預覽；這裡只公開判斷結果。", "The screenshots show personal details (name, part of a phone number), so they stay on the developer's computer, are not in the repo and are not previewed here; only the verdicts are published.")}${r.user.generated ? ` ${L("測試時間", "Run")}：${esc(r.user.generated)}` : ""}</p></div>
+    <p>${us ? L(`${us.n} 則真實訊息：準確率 ${pct(us.acc)}、召回率 ${pct(us.recall)}、精確率 ${pct(us.precision)}、誤報 ${us.fp}/${us.fp + us.tn}。`,
+      `${us.n} real messages: accuracy ${pct(us.acc)}, recall ${pct(us.recall)}, precision ${pct(us.precision)}, false alarms ${us.fp}/${us.fp + us.tn}.`) : ""}</p>
+    ${us ? confusion(us) : ""}${sampleRows(r.user.rows, true)}`
     : `<div class="card pad empty"><p>${L("還沒有你的資料。把截圖放進 <code>samples/user/</code>（一則訊息一個資料夾，名稱結尾 <code>_scam</code> 或 <code>_legit</code>），再執行：", "No data of yours yet. Put screenshots in <code>samples/user/</code> (one folder per message, name ending in <code>_scam</code> or <code>_legit</code>), then run:")}</p>
       <pre><code>uv run python eval/run_samples.py --user</code></pre><p class="note">${L("詳細步驟見 samples/user/README.md。", "Details: samples/user/README.md.")}</p></div>`;
 
@@ -332,13 +372,13 @@ function resultsPage(r) {
       L("以下數字由 <code>eval/run_eval.py</code>、<code>eval/run_samples.py</code>、<code>eval/live_replay.py</code> 產生，重新整理就會讀到最新結果。", "These numbers come from <code>eval/run_eval.py</code>, <code>eval/run_samples.py</code> and <code>eval/live_replay.py</code>; reload to see the latest run."))
     + stats
     + toc([["r-how", L("準確率怎麼算", "How it is measured")], ["r-abl", L("消融實驗", "Ablation")], ["r-img", L("截圖", "Screenshots")], ["r-live", L("即時旁聽", "Live calls")],
-      ["r-smp", L("模擬樣本", "Samples")], ["r-user", L("你的資料", "Your data")], ["r-err", L("錯誤分析", "Errors")], ["r-lim", L("限制", "Limits")], ["r-use", L("API 用量", "API usage")]])
+      ["r-smp", L("模擬樣本", "Samples")], ["r-user", L("真實資料", "Real data")], ["r-err", L("錯誤分析", "Errors")], ["r-lim", L("限制", "Limits")], ["r-use", L("API 用量", "API usage")]])
     + section("r-how", L("這個準確率是怎麼算的", "How this accuracy is measured"), how)
     + section("r-abl", L("消融實驗：每一層貢獻多少", "Ablation: what each layer adds"), ablation)
     + section("r-img", L("截圖讀取", "Screenshots"), imgSec)
     + section("r-live", L("通話即時旁聽：第幾秒亮紅燈", "Live listening: when does it turn red"), liveSec)
     + section("r-smp", L("測試模式模擬樣本", "Test-mode samples"), smpSec)
-    + section("r-user", L("你的資料", "Your data"), userSec)
+    + section("r-user", L("開發者真實資料（真實截圖）", "The developer's real data (real screenshots)"), userSec)
     + section("r-err", L("錯誤分析", "Error analysis"), errors + per)
     + section("r-lim", L("限制與誠實說明", "Limits"), limits)
     + section("r-use", L("Gemini API 用量（本機紀錄）", "Gemini API usage (local log)"), usage
@@ -359,7 +399,6 @@ function refsPage(pp, m) {
         <p class="paper__use"><b>${L("本專案怎麼用：", "How we use it: ")}</b>${esc(lang === "en" ? p.use_en : p.use)}</p>
         <div class="paper__links">
           <a class="button button--ghost" href="${esc(p.url)}" target="_blank" rel="noopener"><svg class="ico"><use href="#i-link"/></svg> ${L("論文頁面", "Paper page")}</a>
-          ${p.pdf ? `<a class="button button--ghost" href="${esc(p.pdf)}" target="_blank" rel="noopener">PDF</a>` : ""}
           ${p.local_pdf ? `<a class="button button--primary" href="${esc(p.local_pdf)}" target="_blank">${L("開啟本機 PDF", "Open local PDF")}</a>` : ""}
         </div>
       </div>

@@ -69,6 +69,19 @@ def main() -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps({"generated": time.strftime("%Y-%m-%d %H:%M"), "rows": rows,
                                 "summary": m}, ensure_ascii=False, indent=1), encoding="utf-8")
+    if args.user:
+        # Publishable copy for the results page: verdicts and a short description only,
+        # never the text read from the screenshots (they may show names and numbers).
+        keep = ("id", "type", "label", "got", "score", "rule_score", "llm_score", "tactic", "pages", "ok")
+        desc = {g["id"]: g for g in items}
+        safe = [{**{k: r[k] for k in keep}, "description": desc[r["id"]]["category"],
+                 "description_en": desc[r["id"]]["category_en"]} for r in rows]
+        info.REAL_RESULTS.write_text(json.dumps({
+            "generated": time.strftime("%Y-%m-%d %H:%M"),
+            "source_note": "開發者本人手機實際收到的簡訊／iMessage 與電子郵件截圖（真實資料）。"
+                           "截圖含個人資訊，只保留在開發者電腦，不放進 repo；這裡只記錄判斷結果。",
+            "rows": safe, "summary": m}, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("寫入", info.REAL_RESULTS.relative_to(ROOT), "（只有燈號與對錯，可公開）")
     if m:
         print(f"\n{m['n']} 則：準確率 {m['acc']:.0%}、召回率 {m['recall']:.0%}、精確率 {m['precision']:.0%}、"
               f"誤報 {m['fp']}/{m['fp'] + m['tn']}（TP {m['tp']} FP {m['fp']} FN {m['fn']} TN {m['tn']}）")
