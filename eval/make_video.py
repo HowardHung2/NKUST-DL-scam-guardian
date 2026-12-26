@@ -86,19 +86,19 @@ NORMAL_GREEN_AT, NORMAL_RESULT_AT = 14.7, 51.0
 
 
 def scam_screen(r):
-    return _scam_screen(r) + (call_clock(min(r, RESULT_AT)),)   # the clock stops when the call ends
+    return _scam_screen(r) + (r < 14,)   # True: the first seconds, when the panel says who is acting
 
 
 def normal_screen(r):
-    return _normal_screen(r) + (call_clock(min(r, NORMAL_RESULT_AT) - NORMAL_T0 + CALL_T0),)
+    return _normal_screen(r) + (False,)
 
 
 def _scam_screen(r):
     """English for what the Chinese app screen shows at raw time r of the scam recording (read from its frames)."""
     if r < CALL_T0:
-        return ("首頁 = HOME PAGE", "Tap 通話旁聽 (\"listen to a call\") to start.", INK)
+        return ("首頁 = HOME PAGE", "Tap the first card, \"Listen to a call\", to start.", INK)
     if r < GREEN_AT:
-        return ("聆聽中 = LISTENING", "The app listens to the call on speakerphone.", INK)
+        return ("聆聽中 = LISTENING", "", INK)
     if r < YELLOW_AT:
         return ("安全 = SAFE (so far)", "", GREEN)
     if r < RED_AT:
@@ -107,7 +107,7 @@ def _scam_screen(r):
     if r < ALERT_OFF:
         return ("很可能是詐騙！ = VERY LIKELY A SCAM!", "\"Hang up first, then call 165 to check.\"", RED)
     if r < RESULT_AT:
-        return ("詐騙 = SCAM", "Each sentence heard is listed; risky ones are tagged in red.", RED)
+        return ("詐騙 = SCAM", "", RED)
     if r < 94.4:
         return ("詐騙 = SCAM", "Final answer: risk 100 / 100, read aloud (see subtitles).", RED)
     return ("詐騙 = SCAM", "Why: risk 100 / 100, type \"impersonating officials\". The suspicious sentences are listed.", RED)
@@ -115,7 +115,7 @@ def _scam_screen(r):
 
 def _normal_screen(r):
     if r < NORMAL_GREEN_AT:
-        return ("聆聽中 = LISTENING", "The app listens to the call on speakerphone.", INK)
+        return ("聆聽中 = LISTENING", "", INK)
     if r < NORMAL_RESULT_AT:
         return ("安全 = SAFE", "", GREEN)
     return ("安全 = SAFE", "Final answer: risk 0 / 100, read aloud (see subtitles).", GREEN)
@@ -487,56 +487,55 @@ PANEL = (APP_X + APP_W + 28, APP_Y, W - 24, APP_Y + APP_H)
 
 
 def finish_split(img: Image.Image, sub, tag, badge, note) -> Image.Image:
-    """Real-call layout (V3): the recording on the left, untouched; a fixed English panel on the right."""
-    head, body, col, clock = note
+    """Real-call layout (V4): the recording on the left, untouched; on the right one big light,
+    the screen's words in English only when the screen shows words, and the key moment."""
+    head, body, col, opening = note
     out = Image.new("RGB", (W, H), PAPER)
     out.paste(img.convert("RGB").crop(APP_BOX).resize((APP_W, APP_H), Image.LANCZOS), (APP_X, APP_Y))
     d = ImageDraw.Draw(out, "RGBA")
     x0, y0, x1, y1 = PANEL
-    pw = x1 - x0 - 64
+    pw, grey = x1 - x0 - 64, (118, 118, 118)
     d.rounded_rectangle(PANEL, radius=26, fill="white")
     d.rounded_rectangle([x0, y0, x1, y0 + 14], radius=7, fill=col)
-    lab, grey = font(22, True), (118, 118, 118)
-    y = y0 + 44
-    parts = tag.split("·", 1)
-    d.text((x0 + 32, y), parts[0].strip(), font=font(26, True), fill=ACCENT)
-    y += 38
-    for r in wrap(d, parts[1].strip() if len(parts) > 1 else "two people acting, recorded with permission", font(23), pw):
-        d.text((x0 + 32, y), r, font=font(23), fill=grey); y += 32
-    y += 34
-    d.text((x0 + 32, y), "CALL TIME", font=lab, fill=grey); y += 30
-    d.text((x0 + 32, y), clock, font=font(76, True), fill=INK); y += 112
-    d.text((x0 + 32, y), "THE LIGHT", font=lab, fill=grey); y += 38
+    parts = [t.strip() for t in tag.split("·", 1)]
+    d.text((x0 + 32, y0 + 40), parts[0], font=font(26, True), fill=ACCENT)
+    if len(parts) > 1 and (tag != REAL_TAG or opening):  # context of a cut; "who is acting" only at the start
+        y = y0 + 78
+        for r in wrap(d, parts[1], font(24), pw):
+            d.text((x0 + 32, y), r, font=font(24), fill=grey); y += 32
+    # the light: the one thing to look at
+    cx, cy = (x0 + x1) / 2, y0 + 250
+    d.ellipse([cx - 74, cy - 74, cx + 74, cy + 74], fill=col)
     zh, en = head.split(" = ", 1)
-    d.ellipse([x0 + 32, y, x0 + 112, y + 80], fill=col)
-    ty = y - 4
-    for r in wrap(d, en, font(38, True), pw - 100):
-        d.text((x0 + 132, ty), r, font=font(38, True), fill=INK); ty += 46
-    d.text((x0 + 132, ty + 2), zh, font=font(28, cjk=True), fill=grey)
-    y = max(y + 80, ty + 40) + 46
+    y = cy + 100
+    for r in wrap(d, en, font(46, True), pw):
+        d.text((cx, y), r, font=font(46, True), fill=INK, anchor="ma"); y += 56
+    d.text((cx, y + 4), zh, font=font(30, cjk=True), fill=grey, anchor="ma")
+    y += 70
     if body:
-        d.text((x0 + 32, y), "THE SCREEN SAYS", font=lab, fill=grey); y += 36
+        d.line([x0 + 32, y, x1 - 32, y], fill=(225, 225, 225), width=2); y += 22
+        d.text((x0 + 32, y), "THE SCREEN SAYS", font=font(22, True), fill=grey); y += 36
         for r in wrap(d, body, font(30), pw):
             d.text((x0 + 32, y), r, font=font(30), fill=INK); y += 42
-    if badge:  # the key moment, pinned to the panel bottom
+    if badge and "listening" not in badge[0] and not badge[0].startswith("RESULT"):  # key moments only
         text, bcol = badge
-        rows = [r for part in text.split("·") for r in wrap(d, part.strip(), font(30, True), pw - 30)]
-        bh = 30 + 40 * len(rows)
+        rows = [r for part in text.split("·") for r in wrap(d, part.strip(), font(32, True), pw - 30)]
+        bh = 32 + 44 * len(rows)
         d.rounded_rectangle([x0 + 20, y1 - 20 - bh, x1 - 20, y1 - 20], radius=18, fill=bcol + (255,))
-        by = y1 - 20 - bh + 15
+        by = y1 - 20 - bh + 16
         for r in rows:
-            d.text((x0 + 44, by), r, font=font(30, True), fill=(30, 20, 0) if bcol == YELLOW else "white"); by += 40
+            d.text((x0 + 44, by), r, font=font(32, True), fill=(30, 20, 0) if bcol == YELLOW else "white"); by += 44
     if sub:  # subtitles under the recording only
         en_s, zh_s = sub
         rows = [(r, SUB_ZH, (255, 236, 170), 50) for r in (wrap(d, zh_s, SUB_ZH, APP_W - 120) if zh_s else [])]
         rows += [(r, SUB_EN, (255, 255, 255), 56) for r in wrap(d, en_s, SUB_EN, APP_W - 120)]
-        pad, cx = 18, APP_X + APP_W / 2
+        pad, sx = 18, APP_X + APP_W / 2
         top = APP_Y + APP_H - 24 - sum(r[3] for r in rows) - 2 * pad
         widest = max(d.textlength(r, font=f) for r, f, _, _ in rows)
-        d.rounded_rectangle([cx - widest / 2 - 30, top, cx + widest / 2 + 30, APP_Y + APP_H - 24], radius=16, fill=(0, 0, 0, 200))
+        d.rounded_rectangle([sx - widest / 2 - 30, top, sx + widest / 2 + 30, APP_Y + APP_H - 24], radius=16, fill=(0, 0, 0, 200))
         yy = top + pad
         for r, f, c, h in rows:
-            d.text((cx, yy), r, font=f, fill=c, anchor="ma"); yy += h
+            d.text((sx, yy), r, font=f, fill=c, anchor="ma"); yy += h
     return out
 
 
