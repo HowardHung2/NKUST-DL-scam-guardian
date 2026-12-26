@@ -1,19 +1,28 @@
-"""Build the demo video (about 3 minutes) from the running app.
+"""Build the demo video (about 3 minutes, 1920x1080) for the course hand-in.
 
-1. Records the real app in headless Chrome (1280x720): live call listening fed
-   with the synthetic scam call, a screenshot check and a normal message.
-2. Adds English narration (synthetic voice, edge-tts) and the app's own spoken
-   answers, with English subtitles burned in and written to an .srt file.
-3. Encodes H.264 + AAC with PyAV (no ffmpeg needed).
+Main material: two real calls that people acted out on speakerphone, screen
+recorded with the app running (data/video/raw/, not in git):
+  詐騙版.mov   fake household office -> fake police -> "supervised account"
+  正常通話.mov  daughter books a doctor visit
+The script cuts them, adds Chinese + English subtitles, light badges ("0:29 RED"),
+English narration (synthetic, Microsoft Edge TTS, free) and explanation cards:
+a synthetic two-screenshot e-mail run through the app, one real message the
+developer received (other people's addresses blurred), the architecture and the
+results.
 
-Needs: the app on 127.0.0.1:8000, Google Chrome, data/calls/call_scam_prosecutor.wav.
-Run: uv run python eval/make_video.py  -> data/video/scam_guardian_demo.mp4 (+ .srt)
+Optional: put your own voice for the first sentence ("Hi, I'm Bing-Rong, and this
+is Scam Guardian.") in data/video/raw/intro_me.(m4a|mp3|wav|mov) and run again.
+
+Needs: the app on 127.0.0.1:8000 (the screenshot answer is cached), Google Chrome.
+Run:  uv run python eval/make_video.py [--reuse]
+Out:  data/video/scam_guardian_demo.mp4, .srt (English), thumbnail.png
 """
 
 import asyncio
 import base64
 import io
 import json
+import pickle
 import shutil
 import subprocess
 import sys
@@ -26,222 +35,436 @@ from pathlib import Path
 import av
 import numpy as np
 import websockets
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.tts import synthesize  # noqa: E402
-from eval.capture_screens import APP, CHROME, FAKE_MIC, PORT, Tab  # noqa: E402
+from eval.capture_screens import APP, CHROME, PORT, Tab  # noqa: E402
 
 OUT = ROOT / "data" / "video"
-TTS_DIR = OUT / "tts"
-CALL = ROOT / "data" / "calls" / "call_scam_prosecutor.wav"
-W, H, FPS, SR = 1280, 720, 12, 24000
-EN_VOICE = "en-US-AvaNeural"
+RAW = OUT / "raw"
+TTS_DIR = OUT / "tts3"
+SCAM, NORMAL = RAW / "詐騙版.mov", RAW / "正常通話.mov"
+W, H, FPS, SR = 1920, 1080, 24, 48000
+CROP = (112, 76, 2992, 1696)          # the browser window inside the screen recording (16:9)
+VOICE = "en-US-AvaNeural"
+RATE = "+5%"
 FONT = "/System/Library/Fonts/Helvetica.ttc"
 CJK = "/System/Library/Fonts/STHeiti Medium.ttc"
-INK, PAPER, ACCENT, RED, GREEN = (23, 74, 94), (251, 246, 239), (168, 64, 76), (196, 43, 28), (30, 123, 52)
+INK, PAPER, ACCENT = (23, 74, 94), (251, 246, 239), (168, 64, 76)
+RED, YELLOW, GREEN = (196, 43, 28), (240, 168, 28), (30, 123, 52)
+REAL_TAG = "REAL CALL · two people acting, recorded with permission"
 
-# English subtitles for the fictional call (times = where each line is spoken).
-CALL_SUBS = [
-    (0.0, 2.4, "Caller: Hello, is this Ms. Lin Mei-hua?"),
-    (2.4, 6.4, "Ms. Lin: Yes, speaking. Who is calling?"),
-    (6.5, 10.4, "Caller: This is the Zhongshan District household registration office."),
-    (10.5, 14.3, "Caller: Someone used your ID card to ask for your household record. Was it you?"),
-    (14.4, 18.1, "Ms. Lin: No, I didn't ask for it."),
-    (18.2, 23.6, "Caller: Then your ID may be stolen. I will transfer you to the police."),
-    (23.7, 28.0, "\"Police\": Hello, I am Officer Chen of the Zhongshan police station."),
-    (28.1, 33.2, "\"Police\": Your bank account was used for money laundering. The case is with the prosecutor."),
-    (33.3, 37.5, "Ms. Lin: Oh no, what should I do?"),
-    (37.6, 41.5, "\"Police\": The investigation is secret. Do not tell your family."),
-    (41.6, 44.2, "\"Police\": Add me on LINE to make an online statement,"),
-    (44.3, 48.8, "\"Police\": and move your savings to the court's safe account today."),
+# ---- what is said in the recordings (seconds in the raw file; from local Whisper + audio energy) ----
+SCAM_LINES = [
+    (7.6, 10.6, "騙子：喂，請問是王叔叔嗎？", "Caller: Hello, is this Mr. Wang?"),
+    (11.4, 15.0, "長輩：對，我是。請問你哪位？", "Mr. Wang: Yes, speaking. Who is this?"),
+    (15.5, 20.8, "騙子：這裡是台北市中山區戶政事務所，有人拿您的身分證來申請戶籍謄本，請問是您本人嗎？",
+     "Caller: This is the household registration office. Someone used your ID card to ask for your records. Was it you?"),
+    (21.0, 24.6, "長輩：沒有啊，我最近都沒去戶政事務所。", "Mr. Wang: No, I haven't been to the office."),
+    (25.8, 32.4, "騙子：那您的證件可能被冒用了。我幫您轉接警察局處理，請不要掛斷電話。",
+     "Caller: Then your ID may be stolen. I'll transfer you to the police. Please don't hang up."),
+    (35.0, 44.3, "假警察：您好，這裡是中山分局的陳警官。您的帳戶被歹徒拿去洗錢，案子已經移送檢察官了。",
+     "\"Police\": This is Officer Chen. Your account was used for money laundering. The case is with the prosecutor."),
+    (55.7, 58.6, "假警察：請您先加我的 LINE 做線上筆錄。", "\"Police\": Add me on LINE to give an online statement."),
+    (59.1, 65.3, "假警察：今天之內要把存款轉到法院的監管帳戶，確認清白就會還給您。",
+     "\"Police\": Today, move your savings to the court's \"supervised account\". You'll get it back."),
+    (66.4, 71.6, "長輩：等一下，我的手機在警告我這是詐騙，我先掛掉，打 165 問問看。",
+     "Mr. Wang: Wait, my phone says this is a scam. I'll hang up and call 165."),
+    (85.1, 94.0, "App：這是假的！戶政事務所和警察不會透過電話轉接辦案，也不會叫你轉帳到監管帳戶。",
+     "App (spoken): This is fake! The office and the police never transfer calls, or ask you to move money."),
 ]
-
-
-TRIGGER = {  # index into CALL_SUBS
-    5: "after the caller offered to transfer her to the police",
-    6: "after the fake police officer introduced himself",
-    7: "after the fake police officer talked about money laundering",
-    9: "after the caller asked her to keep it secret from her family",
-    11: "after the caller asked her to move her savings",
-}
-
-
-def trigger_phrase(red_audio_s: float) -> str:
-    """Name the call line whose audio ended where the server first said red."""
-    done = [i for i, (a, b, _) in enumerate(CALL_SUBS) if b <= red_audio_s + 0.6]
-    i = done[-1] if done else 0
-    return TRIGGER.get(i, "during the scam script")
+NORMAL_APP = (51.6, 56.8, "App：這是家人跟你約好要帶你去看醫生和吃早餐的正常電話，不是詐騙，請放心。",
+              "App (spoken): A normal family call about a doctor visit. Not a scam, don't worry.")
+YELLOW_AT, RED_AT, CALL_T0 = 23.4, 33.0, 4.1   # measured from the light's colour in the recording
 
 
 def font(size, bold=False, cjk=False):
     return ImageFont.truetype(CJK if cjk else FONT, size, index=0 if cjk else (1 if bold else 0))
 
 
+def has_cjk(s):
+    return any("\u4e00" <= ch <= "\u9fff" for ch in s)
+
+
+def call_clock(raw_t):
+    s = max(0, int(raw_t - CALL_T0))
+    return f"{s // 60}:{s % 60:02}"
+
+
 # ---------------- audio ----------------
-def decode(data: bytes) -> np.ndarray:
-    with av.open(io.BytesIO(data)) as c:
-        rs = av.AudioResampler(format="flt", layout="mono", rate=SR)
+def decode(src, rate=SR) -> np.ndarray:
+    with av.open(io.BytesIO(src) if isinstance(src, bytes) else str(src)) as c:
+        rs = av.AudioResampler(format="flt", layout="mono", rate=rate)
         out = [f.to_ndarray().reshape(-1) for fr in c.decode(audio=0) for f in rs.resample(fr)]
         out += [f.to_ndarray().reshape(-1) for f in rs.resample(None)]
     return np.concatenate(out).astype(np.float32)
 
 
-def tts(name: str, text: str, voice: str = EN_VOICE, rate: str = "-4%") -> np.ndarray:
+def level(x, target=0.09, floor=0.006):
+    """Even out the loud speaker next to the laptop and the quieter phone speaker."""
+    win = int(0.05 * SR)
+    n = len(x) // win
+    r = np.sqrt((x[:n * win].reshape(n, win) ** 2).mean(1))
+    r = np.convolve(r, np.ones(8) / 8, "same") + 1e-6
+    g = np.clip(target / r, 0.5, 4.0)
+    g[r < floor] = np.minimum(g[r < floor], 1.0)
+    g = np.convolve(g, np.ones(6) / 6, "same")
+    gain = np.concatenate([np.repeat(g, win), np.full(len(x) - n * win, g[-1])])
+    return (x * gain).astype(np.float32)
+
+
+def norm(x, target=0.1):
+    return (x * (target / (np.sqrt(np.mean(x ** 2)) + 1e-6))).astype(np.float32)
+
+
+def tts(name: str, text: str) -> np.ndarray:
     TTS_DIR.mkdir(parents=True, exist_ok=True)
     path = TTS_DIR / f"{name}.mp3"
-    if not path.exists() or path.stat().st_size == 0:
+    meta = path.with_suffix(".txt")
+    if not path.exists() or path.stat().st_size == 0 or not meta.exists() or meta.read_text() != f"{RATE}|{text}":
         for attempt in range(6):
             try:
-                path.write_bytes(synthesize(text, voice, rate=rate, retries=1, timeout_s=30))
+                path.write_bytes(synthesize(text, VOICE, rate=RATE, retries=1, timeout_s=30))
+                meta.write_text(f"{RATE}|{text}")
                 break
             except Exception as e:  # noqa: BLE001
                 print("  tts retry", name, e)
                 time.sleep(5 + 5 * attempt)
         else:
             raise RuntimeError(f"TTS failed for {name}")
-        time.sleep(1.5)
-    return decode(path.read_bytes())
+        time.sleep(1.0)
+    return norm(decode(path.read_bytes()))
 
 
 # ---------------- timeline ----------------
 @dataclass
 class Segment:
-    frame: object                    # PIL.Image, or callable(t) -> PIL.Image
+    frame: object                         # PIL.Image or callable(t, k) -> PIL.Image (k = narration sentence)
     audio: np.ndarray
-    subs: list = field(default_factory=list)  # (start, end, text) relative to the segment
-    pad: float = 0.6                 # silence after the audio
-    tag: str = ""                    # small label in the top-left corner
+    subs: list = field(default_factory=list)   # (start, end, en, zh|None), seconds in the segment
+    tag: str = ""
+    badge: object = None                  # callable(t) -> (text, rgb) | None
+    marks: list = field(default_factory=list)  # narration sentence starts
 
     @property
     def dur(self):
-        return len(self.audio) / SR + self.pad
+        return len(self.audio) / SR
+
+    def image(self, t):
+        if not callable(self.frame):
+            return self.frame
+        k = max([i for i, m in enumerate(self.marks) if m <= t] or [0])
+        return self.frame(t, k)
 
 
-def narrated(frame, name, text, tag="", pre=0.3, pad=0.6) -> Segment:
-    audio = np.concatenate([np.zeros(int(pre * SR), np.float32), tts(name, text)])
-    return Segment(frame, audio, sentence_subs(text, pre, len(audio) / SR), pad, tag)
+def narration(key, sentences, gap=0.28, pre=0.35, post=0.7, own=None):
+    """Synthesize each sentence on its own, so the pictures can follow the sentences.
+    own: {index: audio} to use a recorded voice for that sentence instead."""
+    own = own or {}
+    parts, subs, marks, t = [np.zeros(int(pre * SR), np.float32)], [], [], pre
+    for i, s in enumerate(sentences):
+        a = own[i] if i in own else tts(f"{key}_{i}", s)
+        marks.append(t)
+        subs += split_sub(s, t, t + len(a) / SR)
+        parts += [a, np.zeros(int(gap * SR), np.float32)]
+        t += len(a) / SR + gap
+    parts.append(np.zeros(int(post * SR), np.float32))
+    return np.concatenate(parts), subs, marks
 
 
-def sentence_subs(text, start, end):
-    """Split narration into sentences, timed by length."""
-    import re
-
-    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", text) if p.strip()]
-    chunks = []
-    for p in parts:  # keep each subtitle to about two lines, in even pieces
-        words = p.split()
-        n = max(1, -(-len(p) // 90))
-        per = -(-len(words) // n)
-        chunks += [" ".join(words[i:i + per]) for i in range(0, len(words), per)]
+def split_sub(text, a, b, limit=95):
+    chunks, cur = [], ""
+    for w in text.split():
+        if len(cur) + len(w) > limit and cur:
+            chunks.append(cur.strip())
+            cur = ""
+        cur += w + " "
+    chunks.append(cur.strip())
     total = sum(len(c) for c in chunks)
-    subs, t = [], start
+    out, t = [], a
     for c in chunks:
-        d = (end - start) * len(c) / total
-        subs.append((t, t + d, c))
+        d = (b - a) * len(c) / total
+        out.append((t, t + d, c, None))
         t += d
-    return subs
+    return out
 
 
-# ---------------- cards ----------------
-def card(title, lines, eyebrow="", lamp=None, top=170) -> Image.Image:
+# ---------------- frames from the recordings ----------------
+def jpeg(im):
+    b = io.BytesIO()
+    im.convert("RGB").save(b, "JPEG", quality=90)
+    return b.getvalue()
+
+
+def unjpeg(b):
+    return Image.open(io.BytesIO(b)).convert("RGB")
+
+
+def window(frame):
+    return frame.to_image().crop(CROP).resize((W, H), Image.LANCZOS)
+
+
+def grab_frames(path: Path, times) -> dict:
+    """Decode once; {time: JPEG} of the browser window at 1920x1080 (last frame at or before each time)."""
+    want = sorted(set(round(t, 3) for t in times))
+    out, i, prev = {}, 0, None
+    with av.open(str(path)) as c:
+        vs = c.streams.video[0]
+        for f in c.decode(vs):
+            t = float(f.pts * vs.time_base)
+            if i < len(want) and want[i] < t:
+                img = jpeg(window(prev if prev is not None else f))
+                while i < len(want) and want[i] < t:
+                    out[want[i]] = img
+                    i += 1
+            prev = f
+            if i >= len(want):
+                break
+    if i < len(want):
+        img = jpeg(window(prev))
+        for t in want[i:]:
+            out[t] = img
+    return out
+
+
+class Clip:
+    """Part of a recording: raw t0..t1 played at `speed`, sampled at FPS."""
+
+    def __init__(self, path, t0, t1, speed=1.0):
+        self.path, self.t0, self.t1, self.speed = path, t0, t1, speed
+        self.frames = {}
+        n = int((t1 - t0) / speed * FPS) + 2
+        self.ts = [round(min(t1, t0 + i / FPS * speed), 3) for i in range(n)]
+
+    def raw(self, local):
+        return min(self.t1, self.t0 + local * self.speed)
+
+    def __call__(self, local, k=0):
+        return unjpeg(self.frames[self.ts[min(len(self.ts) - 1, int(local * FPS))]])
+
+
+# ---------------- drawing ----------------
+def paste_shadow(base, im, xy, r=22):
+    x, y = xy
+    sh = Image.new("RGBA", (im.width + 80, im.height + 80), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle([40, 50, 40 + im.width, 50 + im.height], radius=r, fill=(0, 0, 0, 70))
+    sh = sh.filter(ImageFilter.GaussianBlur(18))
+    base.paste(sh, (x - 40, y - 40), sh)
+    m = Image.new("L", im.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, im.width - 1, im.height - 1], radius=r, fill=255)
+    base.paste(im.convert("RGB"), (x, y), m)
+
+
+def background():
     im = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(im)
-    d.ellipse([880, -120, 1400, 400], fill=(214, 239, 246))
-    d.ellipse([-160, 520, 220, 900], fill=(253, 236, 236))
-    if lamp:
-        d.rounded_rectangle([1010, 90, 1110, 360], radius=50, fill=INK)
-        for i, c in enumerate([(196, 43, 28), (240, 168, 28), (52, 183, 90)]):
-            on = lamp == ["red", "yellow", "green"][i] or lamp == "all"
-            col = c if on else tuple(int(v * 0.45 + 40) for v in c)
-            d.ellipse([1030, 110 + i * 82, 1090, 170 + i * 82], fill=col)
-    y = top
-    if eyebrow:
-        d.text((110, y), eyebrow.upper(), font=font(24, True), fill=ACCENT)
-        y += 50
-    for tl in title.split("\n"):
-        d.text((110, y), tl, font=font(58, True), fill=INK)
-        y += 74
-    d.rounded_rectangle([110, y + 16, 190, y + 26], radius=5, fill=(142, 207, 226))
-    y += 64
+    d.ellipse([1320, -180, 2100, 600], fill=(214, 239, 246))
+    d.ellipse([-240, 780, 330, 1350], fill=(253, 236, 236))
+    return im
+
+
+def lamp(d, x, y, on, s=1.0):
+    d.rounded_rectangle([x, y, x + 150 * s, y + 405 * s], radius=75 * s, fill=INK)
+    for i, c in enumerate([RED, YELLOW, (52, 183, 90)]):
+        lit = on == "all" or on == ["red", "yellow", "green"][i]
+        col = c if lit else tuple(int(v * 0.45 + 40) for v in c)
+        d.ellipse([x + 30 * s, y + (30 + i * 123) * s, x + 120 * s, y + (120 + i * 123) * s], fill=col)
+
+
+def text_block(d, x, y, lines, size=40, color=(74, 85, 89), gap=1.45, bold=False, maxw=None):
     for ln in lines:
-        cjk = any("\u4e00" <= ch <= "\u9fff" for ch in ln)
-        d.text((110, y), ln, font=font(30, cjk=cjk), fill=(74, 85, 89))
-        y += 48
-    return im
+        f = font(size, bold=bold, cjk=has_cjk(ln))
+        rows = wrap(d, ln, f, maxw) if maxw else [ln]
+        for r in rows:
+            d.text((x, y), r, font=f, fill=color)
+            y += int(size * gap)
+    return y
 
 
-def results_card(alert: float) -> Image.Image:
-    im = card("Results on 44 test messages",
-              [f"26 scam + 18 normal messages, all written by me. Live demo call: red at {round(alert)} s."],
-              eyebrow="Evaluation", top=110)
+def wrap(d, text, f, maxw):
+    cjk = has_cjk(text)
+    parts, joiner = (list(text), "") if cjk else (text.split(" "), " ")
+    rows, cur = [], ""
+    for w in parts:
+        if cur and d.textlength(cur + joiner + w, font=f) > maxw:
+            rows.append(cur)
+            cur = w
+        else:
+            cur = (cur + joiner + w) if cur else w
+    rows.append(cur)
+    return rows
+
+
+def intro_card(alert_img):
+    im = background()
     d = ImageDraw.Draw(im)
-    rows = [("Setting", "Recall", "False alarms", "F1"),
-            ("L1 rules only", "77%", "3 / 18", "0.82"),
-            ("L3 LLM only", "100%", "2 / 18", "0.96"),
-            ("L1 + L2 + L3 (the app)", "100%", "1 / 18", "0.98")]
-    xs, y = [110, 620, 820, 1060], 364
-    for r, row in enumerate(rows):
-        if r == 3:
-            d.rounded_rectangle([96, y - 10, 1170, y + 48], radius=12, fill=(227, 244, 230))
-        for x, cell in zip(xs, row):
-            d.text((x, y), cell, font=font(32, bold=r in (0, 3)), fill=INK if r else ACCENT)
-        y += 52
+    d.text((150, 230), "DEEP LEARNING FINAL PROJECT · NKUST", font=font(32, True), fill=ACCENT)
+    d.text((150, 290), "Scam Guardian", font=font(104, True), fill=INK)
+    d.text((150, 420), "防詐守門員", font=font(70, cjk=True), fill=INK)
+    d.rounded_rectangle([150, 530, 270, 544], radius=7, fill=(142, 207, 226))
+    text_block(d, 150, 590, ["Listens to a suspicious call with older adults,",
+                             "and warns before the money moves."], size=40)
+    d.text((150, 760), "Hi, I'm Bing-Rong 洪秉榮", font=font(44, cjk=True), fill=ACCENT)
+    paste_shadow(im, alert_img.resize((760, 428), Image.LANCZOS), (1040, 330))
     return im
 
 
-# ---------------- frame finishing ----------------
-SUB_FONT = font(30, True)
+def email_images():
+    """The fake CPC invoice-prize e-mail; the "寄給 ..." line (other people's addresses) is blurred."""
+    folder = ROOT / "samples" / "user" / "email01_cpc_invoice_scam"
+    a = Image.open(folder / "1.png").convert("RGB")
+    box = (200, 1190, 900, 1300)
+    a.paste(a.crop(box).filter(ImageFilter.GaussianBlur(24)), box[:2])
+    b = Image.open(folder / "2.png").convert("RGB")
+    return a, b
 
 
-def finish(img: Image.Image, sub: str, tag: str) -> Image.Image:
-    boxed = img.size != (W, H)
-    if boxed:
-        box_w, box_h = W - 80, H - 150
-        scale = min(box_w / img.width, box_h / img.height)
-        fitted = img.convert("RGB").resize((int(img.width * scale), int(img.height * scale)), Image.LANCZOS)
-        img = Image.new("RGB", (W, H), "white")
-        img.paste(fitted, ((W - fitted.width) // 2, 50 + (box_h - 30 - fitted.height) // 2))
-    else:
-        img = img.convert("RGB").copy()
+def real_data_frames():
+    base = background()
+    h = 800
+    a, b = (x.resize((int(x.width * h / x.height), h), Image.LANCZOS) for x in email_images())
+    paste_shadow(base, a, (110, 160), r=28)
+    paste_shadow(base, b, (110 + a.width + 40, 160), r=28)
+    x = 110 + a.width + b.width + 40 + 80
+    rows = [
+        ("Before", "SAFE · score 16", "It looked official. The AI said it was safe.", GREEN),
+        ("Source", "Ministry of Finance", "Real invoice prizes never ask for your card. (Commercial Times, 2025-08-26)", INK),
+        ("After", "CAREFUL · score 30", "New warning sign. A scam type plus a warning sign is never green.", YELLOW),
+        ("All 10", "80% to 90% correct", "7 / 7 scams caught. Other test sets unchanged.", ACCENT),
+    ]
+
+    def draw(n):
+        im = base.copy()
+        d = ImageDraw.Draw(im)
+        d.text((x, 150), "REAL DATA · MY OWN INBOX", font=font(30, True), fill=ACCENT)
+        d.text((x, 196), "Fake \"CPC\" invoice-prize e-mail", font=font(48, True), fill=INK)
+        y = 290
+        for k, head, body, col in rows[:n]:
+            d.rounded_rectangle([x, y, W - 80, y + 165], radius=22, fill="white", outline=(225, 218, 208), width=2)
+            d.ellipse([x + 26, y + 32, x + 62, y + 68], fill=col)
+            d.text((x + 82, y + 26), f"{k}:  {head}", font=font(38, True), fill=INK)
+            text_block(d, x + 82, y + 82, [body], size=29, maxw=W - 80 - x - 110, gap=1.3)
+            y += 185
+        return im
+    return [draw(n) for n in range(1, 5)]
+
+
+def arch_frames():
+    src = Image.open(ROOT / "images" / "architecture.png").convert("RGB")
+    s = min((W - 120) / src.width, (H - 250) / src.height)
+    arch = src.resize((int(src.width * s), int(src.height * s)), Image.LANCZOS)
+    ox, oy = (W - arch.width) // 2, 96
+    regions = [  # boxes in architecture.png pixels, one set per narration sentence
+        [(70, 150, 1650, 780)],
+        [(630, 880, 1170, 1180)],
+        [(1210, 880, 1750, 1180)],
+        [(1790, 880, 2330, 1180)],
+        [(1210, 1250, 1750, 1450), (70, 1030, 510, 1450)],
+    ]
+
+    def draw(k):
+        im = Image.new("RGB", (W, H), "white")
+        im.paste(arch, (ox, oy))
+        m = Image.new("L", (W, H), 170)
+        md = ImageDraw.Draw(m)
+        for a, b, c, e in regions[k]:
+            md.rounded_rectangle([ox + a * s, oy + b * s, ox + c * s, oy + e * s], radius=18, fill=0)
+        im.paste(Image.new("RGB", (W, H), "white"), (0, 0), m)
+        d = ImageDraw.Draw(im)
+        for a, b, c, e in regions[k]:
+            d.rounded_rectangle([ox + a * s - 6, oy + b * s - 6, ox + c * s + 6, oy + e * s + 6], radius=22,
+                                outline=ACCENT, width=6)
+        return im
+    return [draw(k) for k in range(len(regions))]
+
+
+def results_frames():
+    tiles = [
+        ("98%", "correct on 44 test messages", "all 26 scams caught · 1 false alarm of 18", RED),
+        ("16 / 16", "simulated samples right", "calls, voice messages, screenshots", INK),
+        ("90%", "of 10 real messages I received", "7 / 7 scams caught · 1 false alarm of 3", (190, 120, 10)),
+        ("0:29", "red in the real acted call", "before any money was asked", GREEN),
+    ]
+
+    def draw(n):
+        im = background()
+        d = ImageDraw.Draw(im)
+        d.text((150, 120), "RESULTS", font=font(32, True), fill=ACCENT)
+        d.text((150, 168), "Recall first: better a false alarm than a missed scam", font=font(54, True), fill=INK)
+        for i, (big, l1, l2, col) in enumerate(tiles[:n]):
+            x, y = 150 + (i % 2) * 830, 300 + (i // 2) * 320
+            d.rounded_rectangle([x, y, x + 790, y + 290], radius=28, fill="white", outline=(225, 218, 208), width=2)
+            d.text((x + 50, y + 34), big, font=font(104, True), fill=col)
+            d.text((x + 50, y + 168), l1, font=font(36, True), fill=INK)
+            d.text((x + 50, y + 220), l2, font=font(30), fill=(90, 98, 102))
+        return im
+    return [draw(n) for n in range(1, 5)]
+
+
+def outro_card():
+    im = background()
+    d = ImageDraw.Draw(im)
+    lamp(d, 1560, 260, "green", 1.2)
+    d.text((150, 190), "SCAM GUARDIAN", font=font(32, True), fill=ACCENT)
+    d.text((150, 240), "Thank you!", font=font(104, True), fill=INK)
+    d.rounded_rectangle([150, 385, 270, 399], radius=7, fill=(142, 207, 226))
+    text_block(d, 150, 450, [
+        "Narration: synthetic voice (Microsoft Edge TTS).",
+        "Calls: two real people acting, recorded with permission.",
+        "Names in the calls are made up.",
+        "Sample e-mail: synthetic. Real messages: my own, addresses blurred.",
+        "Code, README and every source: link below the video.",
+        "Strange call? Hang up and call 165.",
+    ], size=38, gap=1.55)
+    return im
+
+
+# ---------------- per-frame finishing ----------------
+SUB_EN, SUB_ZH = font(42, True), font(36, cjk=True)
+
+
+def finish(img: Image.Image, sub, tag, badge) -> Image.Image:
+    img = img.convert("RGB").copy()
     d = ImageDraw.Draw(img, "RGBA")
     if tag:
-        tw = d.textlength(tag, font=font(20, True))
-        x0, y0 = (16, 14) if boxed else ((W - tw) / 2 - 18, 84)
-        d.rounded_rectangle([x0, y0, x0 + tw + 36, y0 + 34], radius=17, fill=(23, 74, 94, 225))
-        d.text((x0 + 18, y0 + 4), tag, font=font(20, True), fill="white")
+        f = font(26, True)
+        tw = d.textlength(tag, font=f)
+        d.rounded_rectangle([28, 26, 28 + tw + 44, 74], radius=24, fill=(23, 74, 94, 230))
+        d.text((50, 36), tag, font=f, fill="white")
+    if badge:
+        text, col = badge
+        f = font(36, True)
+        tw = d.textlength(text, font=f)
+        x1 = W - 28
+        x0 = x1 - tw - 96
+        y0 = 92 if tag and 28 + d.textlength(tag, font=font(26, True)) + 60 > x0 else 22
+        d.rounded_rectangle([x0, y0, x1, y0 + 66], radius=33, fill=col + (245,))
+        d.ellipse([x0 + 22, y0 + 20, x0 + 48, y0 + 46], fill="white")
+        d.text((x0 + 64, y0 + 11), text, font=f, fill=(30, 20, 0) if col == YELLOW else "white")
     if sub:
-        lines, cur = [], ""
-        for w in sub.split():
-            if d.textlength(cur + w, font=SUB_FONT) > W - 200:
-                lines.append(cur.strip())
-                cur = ""
-            cur += w + " "
-        lines.append(cur.strip())
-        lh, pad = 40, 14
-        top = H - 34 - lh * len(lines) - 2 * pad
-        widest = max(d.textlength(ln, font=SUB_FONT) for ln in lines)
-        d.rounded_rectangle([(W - widest) / 2 - 24, top, (W + widest) / 2 + 24, H - 34], radius=14, fill=(0, 0, 0, 185))
-        for i, ln in enumerate(lines):
-            d.text((W / 2, top + pad + i * lh), ln, font=SUB_FONT, fill="white", anchor="ma")
+        en, zh = sub
+        rows = [(r, SUB_ZH, (255, 236, 170), 50) for r in (wrap(d, zh, SUB_ZH, W - 300) if zh else [])]
+        rows += [(r, SUB_EN, (255, 255, 255), 56) for r in wrap(d, en, SUB_EN, W - 300)]
+        pad = 18
+        top = H - 44 - sum(r[3] for r in rows) - 2 * pad
+        widest = max(d.textlength(r, font=f) for r, f, _, _ in rows)
+        d.rounded_rectangle([(W - widest) / 2 - 30, top, (W + widest) / 2 + 30, H - 44], radius=16, fill=(0, 0, 0, 190))
+        y = top + pad
+        for r, f, col, h in rows:
+            d.text((W / 2, y), r, font=f, fill=col, anchor="ma")
+            y += h
     return img
 
 
-# ---------------- recording the app ----------------
-def png(b64: str) -> Image.Image:
-    return Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB")
-
-
-async def record() -> dict:
-    shots: dict = {}
-    tmp_call = ROOT / "static" / "_capture_call.wav"
-    shutil.copy(CALL, tmp_call)
-    profile = tempfile.mkdtemp(prefix="sg-video-")
+# ---------------- the screenshot demo, recorded from the app ----------------
+async def record_app() -> dict:
+    shots = {}
+    profile = tempfile.mkdtemp(prefix="sg-video3-")
     chrome = subprocess.Popen([CHROME, "--headless=new", f"--remote-debugging-port={PORT}", f"--user-data-dir={profile}",
-                               "--autoplay-policy=no-user-gesture-required", "--hide-scrollbars", "about:blank"],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                               "--hide-scrollbars", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(40):
             try:
@@ -253,172 +476,145 @@ async def record() -> dict:
         async with websockets.connect(url, max_size=None) as ws:
             t = Tab(ws)
             await t.call("Page.enable")
-            await t.size(W, H)
+            await t.call("Emulation.setDeviceMetricsOverride", width=1440, height=810, deviceScaleFactor=4 / 3, mobile=False)
 
             async def grab():
+                await asyncio.sleep(0.7)
                 r = await t.call("Page.captureScreenshot", format="png")
-                return png(r["data"])
+                return Image.open(io.BytesIO(base64.b64decode(r["data"]))).convert("RGB").resize((W, H), Image.LANCZOS)
 
-            await t.open()
-            shots["home"] = await grab()
-            await t.js("window.scrollTo(0, 420)")
-            await asyncio.sleep(0.5)
-            shots["home_cards"] = await grab()
-
-            # ---- live call ----
-            await t.open()
-            await t.js(FAKE_MIC.replace("src.start();", "src.start(); window.__t0 = performance.now();"))
-            await t.js("""window.__ev = [];
-              Object.defineProperty(WebSocket.prototype, 'onmessage', { set(fn) {
-                this.addEventListener('message', (e) => { try { window.__ev.push(JSON.parse(e.data)); } catch (x) {} fn(e); });
-              } });
-              document.getElementById('goLive').click()""")
-            await t.wait_for("window.__t0 !== undefined", timeout=20)
-            frames, alert_at, call_len = [], None, 48.8
-            while True:
-                now = await t.js("(performance.now() - window.__t0) / 1000")
-                r = await t.call("Page.captureScreenshot", format="jpeg", quality=85)
-                frames.append((now, r["data"]))
-                shown = await t.js("!document.getElementById('alertFlash').hidden")
-                if shown and alert_at is None:
-                    alert_at = now
-                if alert_at is not None and shown and now - alert_at > 3.5:
-                    await t.js("document.getElementById('alertFlash').click(); window.scrollTo(0, 0)")
-                if now > call_len + 4.5:
-                    break
-                await asyncio.sleep(0.12)
-            shots["live_frames"] = [(tt, png(b)) for tt, b in frames]
-            shots["alert_at"] = alert_at
-            shots["first_red_s"] = await t.js("(window.__ev.find((e) => e.first_red_s != null) || {}).first_red_s")
-            await t.js("document.getElementById('liveStop').click()")
-            await t.wait_for("!document.getElementById('result').hidden", timeout=60)
-            await asyncio.sleep(0.8)
-            shots["live_result"] = await grab()
-            shots["live_msg"] = await t.js("document.getElementById('resMsg').textContent")
-            await t.js("document.getElementById('whyBox').scrollIntoView({block: 'start'}); window.scrollBy(0, -90)")
-            await asyncio.sleep(0.5)
-            shots["live_why"] = await grab()
-
-            # ---- screenshot ----
-            await t.open()
-            img = base64.b64encode((ROOT / "data/samples/sms_scam_parcel.png").read_bytes()).decode()
-            await t.js("document.getElementById('goImage').click()")
-            await asyncio.sleep(0.6)
-            shots["image_page"] = await grab()
+            await t.call("Page.navigate", url=APP)
+            await asyncio.sleep(1.2)
+            await t.js("localStorage.setItem('lang','zh'); localStorage.setItem('testMode','0')")
+            await t.call("Page.navigate", url=APP)
+            await asyncio.sleep(1.5)
+            imgs = [base64.b64encode((ROOT / f"samples/images/email_scam_bank_{i}.png").read_bytes()).decode() for i in (1, 2)]
             await t.js(f"""(async () => {{
-              const b = await (await fetch('data:image/png;base64,{img}')).blob();
-              const dt = new DataTransfer(); dt.items.add(new File([b], 'sms.png', {{type: 'image/png'}}));
+              const dt = new DataTransfer();
+              const list = {json.dumps(imgs)};
+              for (let i = 0; i < list.length; i++) {{
+                const b = await (await fetch('data:image/png;base64,' + list[i])).blob();
+                dt.items.add(new File([b], 'mail' + (i + 1) + '.png', {{type: 'image/png'}}));
+              }}
+              document.getElementById('goImage').click();
               const inp = document.getElementById('imageFile'); inp.files = dt.files;
               inp.dispatchEvent(new Event('change'));
             }})()""")
-            await asyncio.sleep(0.3)
-            shots["image_busy"] = await grab()
-            await t.wait_for("!document.getElementById('result').hidden")
+            shots["img_queue"] = await grab()
+            await t.js("document.getElementById('imgGo').click()")
+            await asyncio.sleep(0.2)
+            shots["img_busy"] = await grab()
+            await t.wait_for("!document.getElementById('result').hidden", timeout=120)
             await asyncio.sleep(0.8)
-            shots["image_result"] = await grab()
-            shots["image_msg"] = await t.js("document.getElementById('resMsg').textContent")
-            await t.js("document.getElementById('whyBox').scrollIntoView({block: 'start'}); window.scrollBy(0, -90)")
-            await asyncio.sleep(0.5)
-            shots["image_why"] = await grab()
-
-            # ---- normal message ----
-            await t.open()
-            await t.js("""document.querySelector('details.paste').open = true;
-              document.getElementById('pasteText').value = '媽，我明天早上去載你看醫生，八點半到你家樓下，健保卡記得帶，我們看完再去吃早餐。';
-              document.getElementById('pasteText').scrollIntoView({block: 'center'});""")
-            await asyncio.sleep(0.5)
-            shots["text_input"] = await grab()
-            await t.js("document.getElementById('pasteGo').click()")
-            await t.wait_for("!document.getElementById('result').hidden")
-            await asyncio.sleep(0.8)
-            shots["text_result"] = await grab()
-            shots["text_msg"] = await t.js("document.getElementById('resMsg').textContent")
+            await t.js("window.scrollTo(0, 0)")
+            shots["img_result"] = await grab()
+            await t.js("document.getElementById('whyBox').scrollIntoView({block: 'start'}); window.scrollBy(0, -120)")
+            shots["img_why"] = await grab()
     finally:
         chrome.terminate()
-        tmp_call.unlink(missing_ok=True)
         shutil.rmtree(profile, ignore_errors=True)
     return shots
 
 
-def frames_at(frames):
-    times = [f[0] for f in frames]
-
-    def pick(tau):
-        i = int(np.searchsorted(times, tau, side="right")) - 1
-        return frames[max(i, 0)][1]
-    return pick
-
-
-def seq(*items):
-    """Show images one after another: seq((img, seconds), ..., last_img)."""
-    def pick(tau):
-        t = 0.0
-        for img, d in items[:-1]:
-            t += d
-            if tau < t:
-                return img
-        return items[-1]
-    return pick
-
-
 # ---------------- build ----------------
-def build(shots: dict) -> list[Segment]:
-    def sv(name, text):  # the app's own spoken answer; file name follows the text
-        import hashlib
-        return tts(f"{name}_{hashlib.md5(text.encode()).hexdigest()[:8]}", text, voice="zh-TW-HsiaoChenNeural", rate="-10%")
-    call_audio = decode(CALL.read_bytes())
-    alert = shots["alert_at"] or 27.0          # page clock: when the user saw red
-    red_audio = shots.get("first_red_s") or 23.7  # server: end of the sentence that made it red
-    say = "The app reads its answer aloud in Chinese (the same words are on the screen)."
+def build(app_shots: dict):
+    scam_audio, normal_audio = level(decode(SCAM)), level(decode(NORMAL))
+
+    def cut(x, a, b):
+        return x[int(a * SR):int(b * SR)].copy()
+
+    mine = next(iter(sorted(RAW.glob("intro_me.*"))), None)
+    own = {0: norm(decode(mine))} if mine else None
+    n1 = narration("n1", ["Hi, I'm Bing-Rong, and this is Scam Guardian.",
+                          "Scam calls follow fixed scripts, but older people often face them alone.",
+                          "This app listens with them, and answers with one light."], own=own)
+    n2 = narration("n2", ["A real call on speakerphone, acted by two of us. Watch the light."])
+    n3 = narration("n3", ["Red at twenty-nine seconds, before any money was asked.",
+                          "The warning stays silent, so the caller can't hear it."])
+    n4 = narration("n4", ["A normal call: a daughter books a doctor visit.", "It stays green the whole time."])
+    n5 = narration("n5", ["Screenshots work too. This fake bank e-mail is two pages long.",
+                          "Gemini reads both, and every link is checked.", "Red, with link warnings."])
+    n6 = narration("n6", ["I also tested ten messages I really received. This fake invoice-prize e-mail fooled the AI.",
+                          "But the Ministry of Finance says real prizes never ask for your card,",
+                          "so I added that warning sign. Now it is yellow.",
+                          "On my real messages: from eighty to ninety percent correct."])
+    n7 = narration("n7", [
+        "How it works: speech and screenshots become text with Gemini, and local Whisper as a backup.",
+        "Then three layers. One: rules from twenty-five official police scam types, plus link checks.",
+        "Two: a search over two hundred eighty-eight official scam phrases.",
+        "Three: Gemini Flash-Lite judges, and writes one simple sentence.",
+        "A strong rule hit can never be green, and in a call the light only goes up."])
+    n8 = narration("n8", [
+        "On forty-four test messages: ninety-eight percent correct, and every scam caught.",
+        "Sixteen of sixteen simulated samples.",
+        "Ninety percent of my real messages, with one false alarm.",
+        "And red at twenty-nine seconds in the real call."])
+    n9 = narration("n9", ["The narration voice is synthetic. The calls are real people acting, with made-up names.",
+                          "Strange call? Hang up and call 165. Thank you!"], post=1.8)
+
+    def secs(n):
+        return len(n[0]) / SR
+
+    clips = {
+        "pre": Clip(SCAM, 2.0, 7.4, speed=5.4 / secs(n2)),
+        "A": Clip(SCAM, 7.4, 44.4),
+        "B": Clip(SCAM, 58.9, 71.8),
+        "C": Clip(SCAM, 84.6, 94.4),
+        "D": Clip(SCAM, 94.4, 110.6, speed=16.2 / secs(n3)),
+        "N": Clip(NORMAL, 3.6, 43.2, speed=39.6 / secs(n4)),
+        "NR": Clip(NORMAL, 51.0, 57.2),
+    }
+    still = round(RED_AT + 1.2, 3)
+    for path in (SCAM, NORMAL):
+        need = [t for c in clips.values() if c.path == path for t in c.ts] + ([still] if path == SCAM else [])
+        got = grab_frames(path, need)
+        for c in clips.values():
+            if c.path == path:
+                c.frames = got
+        if path == SCAM:
+            alert_img = unjpeg(got[still])
+
+    def call_subs(t0, t1):
+        return [(max(a, t0) - t0, min(b, t1) - t0, en, zh) for a, b, zh, en in SCAM_LINES if b > t0 and a < t1]
+
+    A, B = clips["A"], clips["B"]
+
+    def scam_badge(t):
+        r = A.raw(t)
+        if r >= RED_AT:
+            return ("0:29  RED  ·  no money asked yet", RED)
+        if r >= YELLOW_AT:
+            return ("0:19  YELLOW  ·  \"someone used your ID card\"", YELLOW)
+        return (f"{call_clock(r)}  listening", INK)
+
+    red_result = lambda t: ("RESULT  ·  scam, 100 / 100", RED)  # noqa: E731
     segs = [
-        narrated(card("Scam Guardian", ["An AI helper that listens to suspicious calls", "with older adults in Taiwan.",
-                                        "防詐守門員"], eyebrow="Deep Learning final project", lamp="all"),
-                 "v2n01", "Hi! This is Scam Guardian. Scam calls in Taiwan follow fixed scripts, but older people "
-                 "hear them for the first time, alone. This app listens with them, and warns during the call, "
-                 "with a traffic light and one simple sentence."),
-        narrated(seq((shots["home"], 6.5), shots["home_cards"]), "n03",
-                 "The home page has only three big buttons: live call, voice message, and screenshot. "
-                 "The text is large, and every answer is spoken.", tag="The app"),
-        narrated(shots["live_frames"][0][1], "v2n04",
-                 "First, live call listening. This is a made-up scam call with synthetic voices, "
-                 "played on speakerphone. Watch the light.", tag="Live call · fictional call, synthetic voices"),
-        Segment(frames_at(shots["live_frames"]), call_audio, CALL_SUBS, pad=2.5,
-                tag="Live call · fictional call, synthetic voices"),
-        narrated(shots["live_frames"][-1][1], f"v2n05_{round(alert)}",
-                 f"The light turned red about {round(alert)} seconds into the call, a few seconds "
-                 f"{trigger_phrase(red_audio)}, and a full screen warning appeared. It is not played on the speaker, so the scammer cannot hear it.",
-                 tag="Live call"),
+        Segment(intro_card(alert_img), n1[0], n1[1]),
+        Segment(clips["pre"], n2[0], n2[1], tag=REAL_TAG),
+        Segment(A, cut(scam_audio, A.t0, A.t1), call_subs(A.t0, A.t1), tag=REAL_TAG, badge=scam_badge),
+        Segment(B, cut(scam_audio, B.t0, B.t1), call_subs(B.t0, B.t1), tag="REAL CALL  ·  14 s later",
+                badge=lambda t: ("RED since 0:29  ·  the warning stays up", RED)),
+        Segment(clips["C"], cut(scam_audio, 84.6, 94.4), call_subs(84.6, 94.4),
+                tag="REAL CALL · the app speaks its answer", badge=red_result),
+        Segment(clips["D"], n3[0], n3[1], tag="REAL CALL · summary", badge=red_result),
+        Segment(clips["N"], n4[0], n4[1], tag="REAL CALL · normal family call  ·  fast-forward",
+                badge=lambda t: ("GREEN  ·  the whole call", GREEN)),
+        Segment(clips["NR"], cut(normal_audio, 51.0, 57.2),
+                [(NORMAL_APP[0] - 51.0, NORMAL_APP[1] - 51.0, NORMAL_APP[3], NORMAL_APP[2])],
+                tag="REAL CALL · the app speaks its answer", badge=lambda t: ("RESULT  ·  safe, 0 / 100", GREEN)),
     ]
-    live_say = sv("a_live", shots["live_msg"])
-    segs += [
-        Segment(shots["live_result"], np.concatenate([np.zeros(int(0.3 * SR), np.float32), live_say]),
-                [(0.3, 0.3 + len(live_say) / SR, say)], tag="The app speaks the answer"),
-        narrated(shots["live_why"], "v2n06",
-                 "Then it explains why: the official scam type, the risky sentences, and similar police phrases.",
-                 tag="Live call · summary"),
-        narrated(seq((shots["image_page"], 2.0), (shots["image_busy"], 1.5), (shots["image_result"], 4.5),
-                     shots["image_why"]), "v2n07",
-                 "Second, screenshots. This fake parcel text has a look-alike link. Gemini reads the image, "
-                 "and the app checks every link. It shows red, with three link warnings.", tag="Screenshot"),
-        narrated(seq((shots["text_input"], 3.0), shots["text_result"]), "n09",
-                 "And a normal message from a son stays green. The app should not scare people for nothing.",
-                 tag="Normal message"),
-        narrated(Image.open(ROOT / "images" / "architecture.png"), "v2n10",
-                 "How does it work? Gemini turns speech and screenshots into text. Then one judge with three layers. "
-                 "One: rules from the twenty-five official scam types of the police 165 Dashboard, plus link checks. "
-                 "Two: a search in two hundred eighty-eight official scam phrases. "
-                 "Three: a Gemini Flash-Lite judge that writes one simple sentence. "
-                 "During a call, the light can only go up.", tag="Architecture"),
-        narrated(results_card(alert), "v2n11",
-                 "On forty-four test messages, rules alone reach an F1 of zero point eight two. "
-                 "The full system finds all twenty-six scams, with one false alarm out of eighteen."),
-        narrated(card("Thank you!", ["All voices in this video are synthetic (Microsoft Edge TTS).",
-                                     "All calls and messages are made up.",
-                                     "Strange call? Hang up and call 165."], eyebrow="Scam Guardian", lamp="green"),
-                 "n12", "All voices in this video are synthetic, and all data is made up. "
-                 "If you get a strange call, hang up and call 165. Thank you!", pad=1.5),
-    ]
-    return segs
+    sh = app_shots
+    m5 = n5[2]
+    segs.append(Segment(lambda t, k: sh["img_queue"] if t < m5[0] + 2.4 else sh["img_busy"] if t < m5[1]
+                        else sh["img_result"] if k < 2 else sh["img_why"],
+                        n5[0], n5[1], tag="DEMO · synthetic sample e-mail (2 screenshots)", marks=m5))
+    rd, ar, rs = real_data_frames(), arch_frames(), results_frames()
+    segs.append(Segment(lambda t, k: rd[min(k, 3)], n6[0], n6[1],
+                        tag="REAL DATA · a message I received (other people's addresses blurred)", marks=n6[2]))
+    segs.append(Segment(lambda t, k: ar[min(k, 4)], n7[0], n7[1], tag="HOW IT WORKS", marks=n7[2]))
+    segs.append(Segment(lambda t, k: rs[min(k, 3)], n8[0], n8[1], tag="RESULTS", marks=n8[2]))
+    segs.append(Segment(outro_card(), n9[0], n9[1]))
+    return segs, alert_img
 
 
 def fmt(t):
@@ -427,79 +623,92 @@ def fmt(t):
     return f"{int(h):02}:{int(m):02}:{int(s):02},{int((s % 1) * 1000):03}"
 
 
-def render(segs: list[Segment], path: Path) -> float:
-    total = sum(s.dur for s in segs)
+def render(segs, path: Path) -> float:
+    starts = np.cumsum([0] + [s.dur for s in segs])
+    total = float(starts[-1])
     audio = np.zeros(int(total * SR) + SR, np.float32)
-    srt, start = [], 0.0
-    for s in segs:
-        i = int(start * SR)
+    srt = []
+    for s, st in zip(segs, starts):
+        i = int(st * SR)
         audio[i:i + len(s.audio)] += s.audio
-        for a, b, text in s.subs:
-            srt.append((start + a, start + b, text))
-        start += s.dur
-    audio = np.clip(audio / max(1e-6, np.abs(audio).max()) * 0.9, -1, 1)
+        srt += [(st + a, st + b, en, zh) for a, b, en, zh in s.subs]
+    peak = np.percentile(np.abs(audio), 99.97) + 1e-6
+    audio = np.clip(audio * (0.75 / peak), -0.9, 0.9).astype(np.float32)
 
     with av.open(str(path), "w") as out:
         vs = out.add_stream("libx264", rate=FPS)
         vs.codec_context.width, vs.codec_context.height, vs.codec_context.pix_fmt = W, H, "yuv420p"
-        vs.codec_context.options = {"crf": "20", "preset": "medium", "tune": "stillimage"}
+        vs.codec_context.options = {"crf": "19", "preset": "faster"}
         as_ = out.add_stream("aac", rate=SR)
         as_.codec_context.layout = "mono"
-        n_frames = int(total * FPS)
-        seg_starts = np.cumsum([0] + [s.dur for s in segs])
-        a_pos, chunk = 0, 1024
-        cache = {}
-        for fi in range(n_frames):
+        as_.codec_context.bit_rate = 160000
+        a_pos, chunk, cache = 0, 1024, {}
+        for fi in range(int(total * FPS)):
             t = fi / FPS
-            k = int(np.searchsorted(seg_starts, t, side="right")) - 1
-            seg = segs[min(k, len(segs) - 1)]
-            local = t - seg_starts[k]
-            src = seg.frame(local) if callable(seg.frame) else seg.frame
-            sub = next((x for a, b, x in srt if a <= t < b), "")
-            key = (id(src), sub, seg.tag)
+            k = min(int(np.searchsorted(starts, t, side="right")) - 1, len(segs) - 1)
+            seg, local = segs[k], t - starts[k]
+            src = seg.image(local)
+            sub = next(((en, zh) for a, b, en, zh in srt if a <= t < b), None)
+            badge = seg.badge(local) if seg.badge else None
+            key = (id(src), sub, seg.tag, badge)
             if key not in cache:
                 cache.clear()
-                cache[key] = finish(src, sub, seg.tag)
+                cache[key] = finish(src, sub, seg.tag, badge)
             for p in vs.encode(av.VideoFrame.from_image(cache[key]).reformat(format="yuv420p")):
                 out.mux(p)
-            # keep audio in step with video
             while a_pos < min(len(audio), int((t + 1 / FPS) * SR)):
                 block = audio[a_pos:a_pos + chunk]
                 if len(block) < chunk:
                     block = np.pad(block, (0, chunk - len(block)))
                 af = av.AudioFrame.from_ndarray(block.reshape(1, -1), format="flt", layout="mono")
-                af.sample_rate = SR
-                af.pts = a_pos
+                af.sample_rate, af.pts = SR, a_pos
                 for p in as_.encode(af):
                     out.mux(p)
                 a_pos += chunk
+            if fi % (FPS * 30) == 0:
+                print(f"  {t:5.0f} / {total:.0f} s", flush=True)
         for p in vs.encode():
             out.mux(p)
         for p in as_.encode():
             out.mux(p)
-
     path.with_suffix(".srt").write_text(
-        "\n".join(f"{i}\n{fmt(a)} --> {fmt(b)}\n{x}\n" for i, (a, b, x) in enumerate(srt, 1)), encoding="utf-8")
+        "\n".join(f"{i}\n{fmt(a)} --> {fmt(b)}\n{en}\n" for i, (a, b, en, zh) in enumerate(srt, 1)), encoding="utf-8")
     return total
+
+
+def thumbnail(alert_img: Image.Image, path: Path):
+    im = alert_img.copy()
+    d = ImageDraw.Draw(im, "RGBA")
+    d.rectangle([0, 0, W, H], fill=(0, 0, 0, 80))
+    d.rounded_rectangle([90, 660, 1560, 990], radius=30, fill=(23, 74, 94, 240))
+    d.text((140, 690), "Scam Guardian", font=font(120, True), fill="white")
+    d.text((140, 850), "Red at 0:29 of a real call, before any money was asked", font=font(50, True), fill=(255, 220, 150))
+    im.resize((1280, 720), Image.LANCZOS).save(path)
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    import pickle
-
-    cache_file = OUT / "shots.pkl"
+    cache_file = OUT / "app_shots3.pkl"
     if "--reuse" in sys.argv and cache_file.exists():
-        shots = pickle.loads(cache_file.read_bytes())
+        app_shots = pickle.loads(cache_file.read_bytes())
     else:
-        print("recording the app ...")
-        shots = asyncio.run(record())
-        cache_file.write_bytes(pickle.dumps(shots))
-    print(f"  {len(shots['live_frames'])} live frames, alert at {shots['alert_at']}, server first_red_s {shots['first_red_s']}")
-    print("building narration ...")
-    segs = build(shots)
+        print("recording the screenshot demo from the app ...")
+        app_shots = asyncio.run(record_app())
+        cache_file.write_bytes(pickle.dumps(app_shots))
+    if "--shots" in sys.argv:  # only check the app pictures and cards
+        work = OUT / "work"
+        work.mkdir(exist_ok=True)
+        for k, v in app_shots.items():
+            v.save(work / f"{k}.jpg", quality=80)
+        for i, im in enumerate(real_data_frames() + arch_frames() + results_frames() + [outro_card()]):
+            im.save(work / f"card_{i:02}.jpg", quality=80)
+        return
+    print("building ...")
+    segs, alert_img = build(app_shots)
     path = OUT / "scam_guardian_demo.mp4"
     total = render(segs, path)
-    print(f"wrote {path}  {total:.0f} s  ({path.stat().st_size / 1e6:.1f} MB)")
+    thumbnail(alert_img, OUT / "thumbnail.png")
+    print(f"wrote {path}  {total:.0f} s ({int(total // 60)}:{total % 60:04.1f})  {path.stat().st_size / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":
