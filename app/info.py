@@ -95,7 +95,9 @@ def results() -> dict:
     text_rows = [{**r, "text": items.get(r["id"], {}).get("text", "")} for r in res["text"]]
     out = {
         "text": text_rows,
-        "images": res.get("images", []),
+        "images": [{**r, "text": items.get(r["id"], {}).get("text", ""),
+                    "file": f"screens/{r['id']}.png" if (ROOT / "samples" / "screens" / f"{r['id']}.png").exists() else None}
+                   for r in res.get("images", [])],
         "ablation": {k: _summary(res["text"], k) for k in ("rules", "llm_only", "llm_hints", "full")},
         "image_summary": _summary(res.get("images", []), "full"),
         "live": json.loads((ROOT / "eval" / "live_results.json").read_text(encoding="utf-8")),

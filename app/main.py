@@ -183,6 +183,14 @@ for _url, _dir in (("/samples", ROOT / "samples"), ("/papers", ROOT / "papers"),
     _dir.mkdir(exist_ok=True)
     app.mount(_url, StaticFiles(directory=_dir), name=_url.strip("/"))
 
+@app.middleware("http")
+async def _no_stale_assets(request, call_next):
+    resp = await call_next(request)
+    if request.url.path.startswith("/static") or request.url.path == "/":
+        resp.headers["Cache-Control"] = "no-cache"  # revalidate, so an edited page script is never stale
+    return resp
+
+
 if STATIC.exists():
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

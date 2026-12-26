@@ -225,7 +225,7 @@ def main() -> None:
     import json
     items = {json.loads(x)["id"]: json.loads(x) for x in (ROOT / "eval" / "dataset.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()}
     for name, (eid, label, cat, cat_en) in SMS_FROM_EVAL.items():
-        src = ROOT / "data" / "eval_screens" / f"{eid}.png"
+        src = ROOT / "samples" / "screens" / f"{eid}.png"
         dst = OUT / "images" / f"{name}.png"
         if not dst.exists():
             if src.exists():

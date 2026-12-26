@@ -32,7 +32,7 @@ from app.retriever import search  # noqa: E402
 from app.rules import analyze_text  # noqa: E402
 
 DATA = ROOT / "eval" / "dataset.jsonl"
-SHOTS = ROOT / "data" / "eval_screens"
+SHOTS = ROOT / "samples" / "screens"  # synthetic SMS screenshots (committed)
 IMAGE_IDS = ["s07", "s08", "s13", "s17", "s21", "l01", "l02", "l10", "l14", "l15"]
 
 

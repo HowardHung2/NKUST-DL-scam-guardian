@@ -306,11 +306,16 @@ function resultsPage(r, sm = { samples: [] }) {
     </ul>`;
 
   const img = r.image_summary?.warn;
+  for (const x of r.images || []) if (x.file) SAMPLES["screen-" + x.id] = {
+    id: x.id, type: "image", files: [x.file], label: x.label,
+    category: L("評估用簡訊截圖", "Evaluation SMS screenshot"), category_en: "Evaluation SMS screenshot",
+    description: x.text, description_en: L("", "Drawn by eval/make_screenshots.py from test item ") + x.id };
+  const info = (key, id) => SAMPLES[key] ? `<button class="info-btn" data-preview="${esc(key)}" aria-label="${L("預覽樣本", "Preview sample")} ${esc(id)}" title="${L("預覽樣本", "Preview sample")}"><svg class="ico"><use href="#i-info"/></svg></button>` : "";
   const imgSec = img ? `
-    <p>${L(`從測試集挑 ${img.n} 則畫成簡訊截圖，走完整的「讀圖 → 三層判斷」流程。`, `${img.n} test messages were drawn as SMS screenshots and run through the full "read image → three layers" path.`)}</p>
+    <p>${L(`從測試集挑 ${img.n} 則畫成簡訊截圖（圖檔在 samples/screens/，按 ⓘ 預覽），走完整的「讀圖 → 三層判斷」流程。`, `${img.n} test messages were drawn as SMS screenshots (in samples/screens/, tap ⓘ to preview) and run through the full "read image → three layers" path.`)}</p>
     ${table([L("準確率", "Accuracy"), L("精確率", "Precision"), L("召回率", "Recall"), "F1", L("誤報", "False alarms")], [[pct(img.acc), pct(img.precision), pct(img.recall), img.f1.toFixed(2), `${img.fp}/${img.fp + img.tn}`]])}
     ${table(["id", L("答案", "Truth"), L("系統", "System"), L("讀到的網址", "Links read")],
-      r.images.map((x) => [x.id, `<span class="tag tag--${x.label}">${t(x.label)}</span>`, LV(x.full, x.full_score), (x.urls || []).map((u) => `<code>${esc(u)}</code>`).join(" ") || "—"]))}` : "";
+      r.images.map((x) => [`<span class="sample-id">${info("screen-" + x.id, x.id)}${esc(x.id)}</span>`, `<span class="tag tag--${x.label}">${t(x.label)}</span>`, LV(x.full, x.full_score), (x.urls || []).map((u) => `<code>${esc(u)}</code>`).join(" ") || "—"]))}` : "";
 
   const liveSec = `
     <p>${L("用合成語音做的兩通電話，透過真實瀏覽器（假麥克風輸入）完整播放並即時旁聽：", "Two calls made with synthetic voices, played in a real browser (fake microphone input) and listened to live:")}</p>
