@@ -106,3 +106,9 @@ def test_asr_spelling_variants_are_normalized():
     assert "secrecy" in r.signals
     assert "fake_official" in r.tactics
     assert "涉嫌洗錢" in r.text
+
+
+def test_url_stops_before_chinese_text():
+    from app.url_check import extract_urls
+
+    assert extract_urls("請點 https://a-b.top/x?id=1完成驗證") == ["https://a-b.top/x?id=1"]

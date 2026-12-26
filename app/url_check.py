@@ -16,9 +16,9 @@ from urllib.parse import urlsplit
 # messages often drop the "https://" so the link looks shorter.
 _TLD = r"(?:com|net|org|tw|cc|top|xyz|icu|vip|shop|live|click|work|buzz|rest|cfd|sbs|info|io|me|co|app|site|online|link|ly|gd|id)"
 URL_RE = re.compile(
-    rf"(?:https?://[^\s<>\"'，。！？、）)]+)"
-    rf"|(?:www\.[^\s<>\"'，。！？、）)]+)"
-    rf"|(?:\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.{_TLD}(?:/[^\s<>\"'，。！？、）)]*)?)",
+    rf"(?:https?://[^\s<>\"'，。！？、）)\u3000-\u9fff\uff00-\uffef]+)"
+    rf"|(?:www\.[^\s<>\"'，。！？、）)\u3000-\u9fff\uff00-\uffef]+)"
+    rf"|(?:\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.{_TLD}(?:/[^\s<>\"'，。！？、）)\u3000-\u9fff\uff00-\uffef]*)?)",
     re.IGNORECASE,
 )
 
