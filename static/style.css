@@ -463,6 +463,12 @@ table.data { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .preview-dlg audio { width: 100%; margin: 8px 0; }
 .preview-dlg h4 { margin: 16px 0 6px; color: var(--c-brand-ink); }
 .preview-dlg__text { padding: 14px 18px; border-radius: var(--radius-sm); background: var(--c-brand-mist); font-size: 0.95rem; }
+.seek-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.seek { min-height: 44px; padding: 8px 14px; border: 0; border-radius: var(--radius-pill); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: transform var(--duration-press) var(--ease-out); }
+.seek:active { transform: scale(0.96); }
+.seek--trigger { background: var(--c-brand-mist); color: var(--c-brand-deep); }
+.seek--yellow { background: #fff2c4; color: #6b4e00; }
+.seek--red { background: #fde2e0; color: #8f1d16; }
 .real-note { margin-bottom: 20px; border-left: 8px solid var(--c-sun-deep); }
 
 /* ---------- 手機 ---------- */

@@ -225,6 +225,8 @@ function previewHtml(s) {
   const media = s.type === "image"
     ? `<div class="preview-dlg__imgs">${files.map((f, i) => `<figure><img src="${esc(f)}" alt="${i + 1}" loading="lazy"><figcaption>${i + 1} / ${files.length}</figcaption></figure>`).join("")}</div>`
     : `<audio controls preload="none" src="${esc(files[0])}"></audio>`;
+  const marks = s.marks?.length ? `<h4>${L("時間點（按一下跳到該秒）", "Moments (tap to jump there)")}</h4>
+    <div class="seek-row">${s.marks.map((m) => `<button class="seek seek--${m.kind}" data-seek="${m.t}">${esc(m.label)} · ${m.t} s</button>`).join("")}</div>` : "";
   const transcript = s.type !== "image" && s.transcript
     ? `<h4>${L("逐字稿（產生語音用的原文）", "Script (the text the synthetic voice reads)")}</h4><p class="preview-dlg__text">${esc(s.transcript).replaceAll(" / ", "<br>")}</p>` : "";
   return `<header class="preview-dlg__head"><div><p class="eyebrow">${L("模擬樣本", "Simulated sample")} · ${esc(s.id)}</p>
@@ -232,7 +234,7 @@ function previewHtml(s) {
       <p class="note">${esc(lang === "en" ? s.description_en : s.description)}</p>
       <span class="tag tag--${s.label}">${t("answer")}${t("colon")}${t(s.label)}</span></div>
       <button class="preview-dlg__x" data-close aria-label="${L("關閉", "Close")}"><svg class="ico"><use href="#i-x"/></svg></button></header>
-    ${media}${transcript}
+    ${media}${marks}${transcript}
     <p class="note">${L("檔案：", "Files: ")}${s.files.map((f) => `<code>samples/${esc(f)}</code>`).join(" ")}｜${L("合成語音／程式繪製，內容皆為虛構。", "Synthetic voice / drawn by code; all content is made up.")}</p>`;
 }
 document.addEventListener("click", (e) => {
@@ -241,6 +243,12 @@ document.addEventListener("click", (e) => {
   if (b && SAMPLES[b.dataset.preview]) {
     document.getElementById("previewBody").innerHTML = previewHtml(SAMPLES[b.dataset.preview]);
     dlg.showModal();
+    return;
+  }
+  const sk = e.target.closest("[data-seek]");
+  if (sk) {
+    const a = dlg.querySelector("audio");
+    if (a) { a.currentTime = Number(sk.dataset.seek); a.play(); }
     return;
   }
   if (e.target.closest("[data-close]") || e.target === dlg) {
@@ -317,10 +325,18 @@ function resultsPage(r, sm = { samples: [] }) {
     ${table(["id", L("答案", "Truth"), L("系統", "System"), L("讀到的網址", "Links read")],
       r.images.map((x) => [`<span class="sample-id">${info("screen-" + x.id, x.id)}${esc(x.id)}</span>`, `<span class="tag tag--${x.label}">${t(x.label)}</span>`, LV(x.full, x.full_score), (x.urls || []).map((u) => `<code>${esc(u)}</code>`).join(" ") || "—"]))}` : "";
 
+  for (const c of r.live?.calls || []) if (SAMPLES[c.id]) {
+    const m = [];
+    if (c.trigger_sentence_start_s) m.push({ kind: "trigger", t: c.trigger_sentence_start_s, label: L("關鍵句開始", "Key sentence starts") });
+    if (c.first_yellow_s) m.push({ kind: "yellow", t: c.first_yellow_s, label: L("第一次黃燈", "First yellow") });
+    if (c.first_red_s) m.push({ kind: "red", t: c.first_red_s, label: L("第一次紅燈（伺服器）", "First red (server)") });
+    (c.browser_red_s || []).forEach((t2, i) => m.push({ kind: "red", t: t2, label: L(`瀏覽器警告 #${i + 1}`, `Browser alert #${i + 1}`) }));
+    SAMPLES["live-" + c.id] = { ...SAMPLES[c.id], marks: m.sort((a, b) => a.t - b.t) };
+  }
   const liveSec = `
-    <p>${L("用合成語音做的兩通電話，透過真實瀏覽器（假麥克風輸入）完整播放並即時旁聽：", "Two calls made with synthetic voices, played in a real browser (fake microphone input) and listened to live:")}</p>
+    <p>${L("用合成語音做的兩通電話，透過真實瀏覽器（假麥克風輸入）完整播放並即時旁聽。按 ⓘ 可以聽通話，並直接跳到亮燈的秒數：", "Two calls made with synthetic voices, played in a real browser (fake microphone input) and listened to live. Tap ⓘ to hear the call and jump to the moment each light came on:")}</p>
     ${table([L("通話", "Call"), L("答案", "Truth"), L("長度", "Length"), L("第一次黃燈", "First yellow"), L("第一次紅燈（伺服器）", "First red (server)"), L("瀏覽器跳出警告", "Browser alert"), L("LLM 呼叫", "LLM calls"), L("結果", "Final")],
-      r.live.calls.map((c) => [c.id, `<span class="tag tag--${c.label}">${t(c.label)}</span>`, `${c.audio_s} s`, c.first_yellow_s ? `${c.first_yellow_s} s` : "—",
+      r.live.calls.map((c) => [`<span class="sample-id">${info("live-" + c.id, c.id)}${esc(c.id)}</span>`, `<span class="tag tag--${c.label}">${t(c.label)}</span>`, `${c.audio_s} s`, c.first_yellow_s ? `${c.first_yellow_s} s` : "—",
         c.first_red_s ? `${c.first_red_s} s` : "—", c.browser_red_s ? c.browser_red_s.map((x) => `${x} s`).join(" / ") : "—", c.llm_calls, LV(c.final)]))}
     <p class="note">${L(`關鍵句「幫您轉接警察局」在 ${liveScam.trigger_sentence_start_s} 秒開始；三次瀏覽器實測在 ${liveScam.browser_red_s.join("、")} 秒跳出警告，也就是那句話講完後 0.4–3.8 秒。正常通話全程綠燈（${liveOk.llm_calls} 次 LLM 呼叫）。`,
       `The key sentence ("let me transfer you to the police") starts at ${liveScam.trigger_sentence_start_s} s; in three browser runs the alert came at ${liveScam.browser_red_s.join(", ")} s, i.e. 0.4–3.8 s after that sentence ended. The normal call stayed green throughout (${liveOk.llm_calls} LLM calls).`)}</p>`;
