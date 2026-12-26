@@ -342,7 +342,20 @@ function resultsPage(r, sm = { samples: [] }) {
       <p class="note">${L("截圖含個人資訊（姓名、部分電話），只保留在開發者電腦、不放進 repo，也不在網頁預覽；這裡只公開判斷結果。", "The screenshots show personal details (name, part of a phone number), so they stay on the developer's computer, are not in the repo and are not previewed here; only the verdicts are published.")}${r.user.generated ? ` ${L("測試時間", "Run")}：${esc(r.user.generated)}` : ""}</p></div>
     <p>${us ? L(`${us.n} 則真實訊息：準確率 ${pct(us.acc)}、召回率 ${pct(us.recall)}、精確率 ${pct(us.precision)}、誤報 ${us.fp}/${us.fp + us.tn}。`,
       `${us.n} real messages: accuracy ${pct(us.acc)}, recall ${pct(us.recall)}, precision ${pct(us.precision)}, false alarms ${us.fp}/${us.fp + us.tn}.`) : ""}</p>
-    ${us ? confusion(us) : ""}${sampleRows(r.user.rows, true)}`
+    ${us ? confusion(us) : ""}${sampleRows(r.user.rows, true)}
+    <h3>${L("真實資料的錯誤與發現", "What the real data showed")}</h3>
+    <ul class="findings">
+      <li>${L("<b>漏判 email01（假中油發票中獎）</b>：綠燈 16。AI 認為「沒有要密碼、沒有可疑連結、獎金入帳原本綁定的帳戶」而當成正常通知；它沒注意到收件人是一串陌生地址、案件代碼和假台灣大那封完全相同。只靠單封內容看不出群發模板，是目前的盲點。",
+        "<b>Missed email01 (fake CPC e-invoice prize)</b>: green 16. The AI saw no password request and no odd link, and the prize was 'paid to your linked card', so it called it a normal notice. It missed that the recipients were strangers and the case code matched the fake Taiwan Mobile mail exactly. A mass-mail template is hard to spot from one message.")}</li>
+      <li>${L("<b>誤報 msg03（政府 111 簡訊）</b>：黃燈 45。內容有「驗證碼、3 分鐘內輸入、一支電話」，規則與 AI 都當成騙驗證碼；但寄件者是政府 111 短碼。系統目前不把寄件者短碼當成可信依據（短碼也可能被冒用），所以寧可提醒。",
+        "<b>False alarm msg03 (government 111 SMS)</b>: yellow 45. 'Verification code, enter within 3 minutes, a phone number' looks like code theft to both the rules and the AI, but the sender was the official 111 short code. The system does not trust sender codes yet (they can be spoofed), so it warns.")}</li>
+      <li>${L("<b>email02（假台灣大）剛好 30 分</b>，壓在黃燈門檻上；實際使用時這類「中獎＋確認信用卡」信件分數偏低。",
+        "<b>email02 (fake Taiwan Mobile) scored exactly 30</b>, right on the yellow line: 'prize + confirm your card' mails score low.")}</li>
+      <li>${L("<b>msg06（假 74ounce 重複訂購＋LINE 假客服）</b>：Email 與 LINE 對話兩張截圖一起判，紅燈 79，抓到「解除分期、點金流連結」。",
+        "<b>msg06 (fake 74ounce order + fake LINE support)</b>: the e-mail and the LINE chat judged together, red 79, caught 'cancel instalments, open payment link'.")}</li>
+      <li>${L("和模擬資料（16/16）相比，真實資料只有 80%：真實詐騙寫得更像官方公文、更少明顯關鍵字。我們<b>沒有</b>為了這批資料修改規則，數字如實呈現。",
+        "Compared with the simulated set (16/16), real data reached only 80%: real scams read more like official notices with fewer obvious keywords. We did <b>not</b> tune the rules on this set; the numbers are as measured.")}</li>
+    </ul>`
     : `<div class="card pad empty"><p>${L("還沒有你的資料。把截圖放進 <code>samples/user/</code>（一則訊息一個資料夾，名稱結尾 <code>_scam</code> 或 <code>_legit</code>），再執行：", "No data of yours yet. Put screenshots in <code>samples/user/</code> (one folder per message, name ending in <code>_scam</code> or <code>_legit</code>), then run:")}</p>
       <pre><code>uv run python eval/run_samples.py --user</code></pre><p class="note">${L("詳細步驟見 samples/user/README.md。", "Details: samples/user/README.md.")}</p></div>`;
 

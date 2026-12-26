@@ -94,7 +94,7 @@ The microphone needs `localhost` / `127.0.0.1` or HTTPS. Tested in Chrome. Other
 
 - `pytest`: 24 unit tests of the rules, the retriever and the website's rule tables (no API key needed).
 - `python eval/run_eval.py`: the evaluation above.
-- `python eval/make_samples.py` then `python eval/run_samples.py`: build the test-mode samples and score them (16/16 correct); `python eval/run_samples.py --user` scores your own screenshots in `samples/user/` (see its README).
+- `python eval/make_samples.py` then `python eval/run_samples.py`: build the test-mode samples and score them (16/16 correct); `python eval/run_samples.py --user` scores your own screenshots in `samples/user/` (see its README). **Real data**: 10 messages the developer actually received (SMS/iMessage/LINE/e-mail, 25 screenshots, names blacked out, not in the repo) scored 80% accuracy, recall 6/7, 1/3 false alarms; only the verdicts are published in `eval/real_results.json`, and the two errors are explained on the Results page.
 - `python eval/make_call_audio.py` then `python eval/live_replay.py data/calls/*.wav`: make synthetic test calls and stream them through live mode.
 
 ## 6. AI Tools Used

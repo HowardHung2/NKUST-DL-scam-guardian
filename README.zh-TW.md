@@ -90,7 +90,7 @@
 2. 複製 `.env.example` 為 `.env`，填入自己的 `GEMINI_API_KEY`。**絕對不要上傳 `.env`。**
 3. 執行：`uvicorn app.main:app --port 8000`，開啟 <http://127.0.0.1:8000>。
 
-麥克風需要 `localhost`／`127.0.0.1` 或 HTTPS；已在 Chrome 測試。其他指令：`pytest`（24 個單元測試，不需金鑰）、`python eval/run_eval.py`（評估）、`python eval/make_samples.py` 與 `python eval/run_samples.py`（產生並計分測試模式樣本，16/16 判對；加 `--user` 計分你在 `samples/user/` 的截圖，見該資料夾 README）、`python eval/make_call_audio.py` 與 `python eval/live_replay.py data/calls/*.wav`（產生合成通話並模擬即時旁聽）。
+麥克風需要 `localhost`／`127.0.0.1` 或 HTTPS；已在 Chrome 測試。其他指令：`pytest`（24 個單元測試，不需金鑰）、`python eval/run_eval.py`（評估）、`python eval/make_samples.py` 與 `python eval/run_samples.py`（產生並計分測試模式樣本，16/16 判對；加 `--user` 計分你在 `samples/user/` 的截圖，見該資料夾 README；**真實資料**：開發者本人實際收到的 10 則訊息（簡訊、iMessage、LINE、Email 共 25 張截圖，姓名已塗黑、不進 repo）準確率 80%、召回 6/7、誤報 1/3，`eval/real_results.json` 只公開判斷結果，兩題錯誤在實驗成果頁說明）、`python eval/make_call_audio.py` 與 `python eval/live_replay.py data/calls/*.wav`（產生合成通話並模擬即時旁聽）。
 
 ## 6. 使用的 AI 工具
 
